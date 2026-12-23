@@ -1,7 +1,8 @@
-import { addEvidence, getTaskById, logAiCall, updateTaskStatus } from "@nevidimka/db";
+import { addEvidence, getTaskById, logAiCall, saveTaskTextReport, setReportedTaskProgress } from "@nevidimka/db";
 import { reviewEvidence } from "@nevidimka/ai";
 import { validateTextLength } from "@nevidimka/shared-types";
 import type { Bot } from "grammy";
+import { InlineKeyboard } from "grammy";
 import { createLogger } from "@nevidimka/logger";
 import { saveTelegramFile } from "../services/storage.js";
 import { transcribeAudio } from "../services/asr.js";
@@ -10,6 +11,11 @@ import type { BotContext } from "../types.js";
 const log = createLogger("bot:report");
 
 export async function handleReportRequest(ctx: BotContext, taskId: string): Promise<void> {
+  const task = await getTaskById(ctx.session.userId!, taskId);
+  if (!task) {
+    await ctx.reply("Не нашёл задачу для отчёта. Открой /today.");
+    return;
+  }
   ctx.session.awaiting = { kind: "report", taskId };
   await ctx.reply(
     "Пришли отчёт: текстом, голосовым или видео-кружком.\n" +
@@ -27,16 +33,11 @@ export async function handleReportText(ctx: BotContext, text: string): Promise<v
     return; // stays in "report" awaiting state
   }
 
-  await reviewAndReply(ctx, awaiting.taskId, text);
+  await reviewAndReply(ctx, awaiting.taskId, text, true);
 }
 
 /**
- * Voice/video evidence path. ASR is intentionally not wired up in Release 1
- * (see services/asr.ts) — we still accept and store the file (nothing is
- * lost), but fall back to asking for a short text summary so the AI
- * reviewer has something to evaluate. The state stays `awaiting: "report"`
- * for the same taskId, so that follow-up text runs through the same
- * reviewEvidence() path as a pure-text report.
+ * Store voice/video evidence whether or not transcription succeeds.
  */
 export async function handleReportMedia(
   ctx: BotContext,
@@ -70,19 +71,19 @@ export async function handleReportMedia(
   });
 
   if (transcript) {
-    await reviewAndReply(ctx, awaiting.taskId, transcript);
+    await reviewAndReply(ctx, awaiting.taskId, transcript, false);
     return;
   }
 
   await ctx.reply(
-    "Файл сохранён. Расшифровка голоса/видео пока не подключена в этой версии — " +
-      "напиши в двух словах текстом, что сделано, и я оценю прогресс."
+    "Файл сохранён. Расшифровка сейчас недоступна. Опиши результат текстом или укажи прогресс вручную.",
+    { reply_markup: reportProgressKeyboard(awaiting.taskId) }
   );
   // awaiting stays "report" with the same taskId, so the next text message
   // is picked up by handleReportText above.
 }
 
-async function reviewAndReply(ctx: BotContext, taskId: string, reportText: string): Promise<void> {
+async function reviewAndReply(ctx: BotContext, taskId: string, reportText: string, saveText: boolean): Promise<void> {
   const userId = ctx.session.userId!;
   const task = await getTaskById(userId, taskId);
   if (!task) {
@@ -91,31 +92,28 @@ async function reviewAndReply(ctx: BotContext, taskId: string, reportText: strin
     return;
   }
 
-  // grammy's session() plugin only persists ctx.session mutations if the
-  // whole update handler resolves without throwing. Below, addEvidence (a
-  // durable write) happens before updateTaskStatus and the final ctx.reply,
-  // both of which can still throw (DB hiccup, Telegram API error) — if
-  // either does after a *previous* invocation already got as far as
-  // updateTaskStatus, the "awaiting = undefined" mutation from that earlier
-  // run is discarded and session.awaiting reverts to {kind:"report",
-  // taskId}, so a later, unrelated text message would get misrouted back
-  // into another paid AI review + duplicate evidence row. The task's status
-  // (not the session) is the source of truth for whether this report was
-  // already processed.
   if (task.status === "done" || task.status === "partially_done") {
     ctx.session.awaiting = undefined;
     await ctx.reply("Этот отчёт уже учтён, статус задачи обновлён. /today покажет план.");
     return;
   }
 
-  const { output, tokensIn, tokensOut, costUsd } = await reviewEvidence(
-    {
-      taskTitle: task.title,
-      taskEstimateMinutes: task.estimateMinutes,
-      reportText,
-    },
-    userId
-  );
+  if (saveText) await saveTaskTextReport(userId, taskId, reportText);
+  let review: Awaited<ReturnType<typeof reviewEvidence>>;
+  try {
+    review = await reviewEvidence(
+      { taskTitle: task.title, taskEstimateMinutes: task.estimateMinutes, reportText },
+      userId
+    );
+  } catch (err) {
+    log.warn({ errorType: (err as Error).name, userId }, "AI evidence reviewer unavailable");
+    ctx.session.awaiting = undefined;
+    await ctx.reply("Отчёт сохранён. AI сейчас недоступен. Укажи, сколько удалось сделать.", {
+      reply_markup: reportProgressKeyboard(taskId),
+    });
+    return;
+  }
+  const { output, tokensIn, tokensOut, costUsd } = review;
   await logAiCall({
     userId,
     role: "result_reviewer",
@@ -126,8 +124,6 @@ async function reviewAndReply(ctx: BotContext, taskId: string, reportText: strin
     costUsd,
   });
 
-  await addEvidence({ userId, taskId, kind: "text", rawText: reportText });
-
   if (output.needs_clarification || output.completion_percent === null) {
     await ctx.reply(`${output.comment}\n\nМожешь уточнить, что именно сделано?`);
     return; // stay in "report" awaiting state for the clarification
@@ -135,11 +131,28 @@ async function reviewAndReply(ctx: BotContext, taskId: string, reportText: strin
 
   ctx.session.awaiting = undefined;
   const percent = output.completion_percent; // non-null: guarded above
-  const status = percent >= 100 ? "done" : "partially_done";
-  await updateTaskStatus(userId, taskId, status, percent);
+  await setReportedTaskProgress(userId, taskId, percent);
 
   await ctx.reply(
     `Оценка: ${percent}%.\n${output.comment}\n\n` +
       "Когда будешь готов подвести день — команда /evening."
   );
+}
+
+function reportProgressKeyboard(taskId: string): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  for (const percent of [0, 25, 50, 75, 100]) {
+    keyboard.text(`${percent}%`, `report:progress:${percent}:${taskId}`);
+  }
+  return keyboard;
+}
+
+export async function handleReportProgress(ctx: BotContext, taskId: string, percent: number): Promise<void> {
+  const task = await setReportedTaskProgress(ctx.session.userId!, taskId, percent);
+  if (!task) {
+    await ctx.reply("Открой задачу в /today, чтобы проверить отчёт и текущий статус.");
+    return;
+  }
+  ctx.session.awaiting = undefined;
+  await ctx.reply(`Записал: ${percent}%. Когда будешь готов подвести день — /evening.`);
 }

@@ -305,6 +305,8 @@ export interface VideoCutPlan {
 
 export type VideoRenderKind = "preview" | "final";
 
+export { instagramApiOrigin, socialDestinations, type SocialDestination } from "./social.js";
+
 export interface VideoRender {
   id: UUID;
   videoAssetId: UUID;
@@ -334,6 +336,7 @@ export const MAX_TEXT_LENGTH = {
   onboardingText: 4000,
   actionCoachNote: 1000,
   eveningReviewNote: 2000,
+  taskTitle: 300,
 } as const;
 
 export type TextLengthField = keyof typeof MAX_TEXT_LENGTH;
@@ -353,4 +356,23 @@ export function validateTextLength(field: TextLengthField, text: string): string
     return "Текст не может быть пустым.";
   }
   return null;
+}
+
+const EVENING_STEP_LABEL = "Шаг на завтра:";
+
+/** Mark the new form's final line so older free-form notes stay unambiguous. */
+export function formatEveningReview(note: string): string {
+  const text = note.trim();
+  const lastBreak = text.lastIndexOf("\n");
+  if (lastBreak === -1) return text;
+  const step = text.slice(lastBreak + 1).trim();
+  if (step.startsWith(EVENING_STEP_LABEL)) return text;
+  return `${text.slice(0, lastBreak).trimEnd()}\n${EVENING_STEP_LABEL} ${step}`;
+}
+
+export function nextStepFromEveningReview(note: string | undefined): string | undefined {
+  const lastLine = note?.trim().split(/\r?\n/).at(-1)?.trim();
+  if (!lastLine?.startsWith(EVENING_STEP_LABEL)) return undefined;
+  const step = lastLine.slice(EVENING_STEP_LABEL.length).trim();
+  return step && !validateTextLength("taskTitle", step) ? step : undefined;
 }

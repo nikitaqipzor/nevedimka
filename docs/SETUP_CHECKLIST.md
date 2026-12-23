@@ -1,6 +1,6 @@
 # SETUP_CHECKLIST.md
 
-Use this checklist when cloning the template into a new project.
+Use this checklist when setting up a new checkout of Nevidimka.
 
 ## Project Identity
 - [ ] Rename the project in `PROJECT.md`.
@@ -16,7 +16,7 @@ Use this checklist when cloning the template into a new project.
 - [ ] Update `CHANGELOG.md` if the template itself is changed.
 
 ## Tooling
-- [ ] Choose package manager: `npm`, `pnpm`, `yarn`, or `bun`.
+- [ ] Use npm in `nevidimka/` and prepare PostgreSQL. Follow [COMMANDS.md](COMMANDS.md).
 - [ ] Review `docs/MCP_SERVERS.md` and remove anything you will not use.
 - [ ] Review `docs/EDITOR_SETUP.md` and sync with your team defaults.
 - [ ] Configure `.devcontainer/devcontainer.json` if using Dev Containers.

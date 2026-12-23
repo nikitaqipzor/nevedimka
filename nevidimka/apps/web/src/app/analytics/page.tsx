@@ -23,6 +23,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default function AnalyticsPage() {
   const [days, setDays] = useState<7 | 30 | 180>(7);
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
+  const [aiConfigured, setAiConfigured] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [observations, setObservations] = useState<string[] | null>(null);
   const [insightBusy, setInsightBusy] = useState(false);
   const [insightError, setInsightError] = useState<string | null>(null);
@@ -31,9 +33,14 @@ export default function AnalyticsPage() {
     setSummary(null);
     setObservations(null);
     setInsightError(null);
-    apiFetch<{ summary: AnalyticsSummary }>(`/api/analytics?days=${days}`).then((res) =>
-      setSummary(res.summary)
-    );
+    setLoadFailed(false);
+    let active = true;
+    apiFetch<{ summary: AnalyticsSummary; aiConfigured: boolean }>(`/api/analytics?days=${days}`).then((res) => {
+      if (!active) return;
+      setAiConfigured(res.aiConfigured);
+      setSummary(res.summary);
+    }).catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
   }, [days]);
 
   async function askForInsight() {
@@ -71,7 +78,7 @@ export default function AnalyticsPage() {
       </div>
 
       {!summary ? (
-        <div className="mt-6 text-sm text-ink-faint">Загрузка…</div>
+        <div className="mt-6 text-sm text-ink-faint">{loadFailed ? "Не удалось загрузить аналитику. Выбери период ещё раз или обнови страницу." : "Загрузка…"}</div>
       ) : (
         <div className="mt-6 space-y-3">
           <Panel className="grid grid-cols-2 gap-4">
@@ -94,7 +101,7 @@ export default function AnalyticsPage() {
             </div>
           </Panel>
 
-          <Panel>
+          {aiConfigured && <Panel>
             <Eyebrow>Что заметил AI-наставник</Eyebrow>
             {observations === null ? (
               <>
@@ -120,7 +127,7 @@ export default function AnalyticsPage() {
                 ))}
               </ul>
             )}
-          </Panel>
+          </Panel>}
         </div>
       )}
     </div>

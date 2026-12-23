@@ -74,15 +74,15 @@ Telegram-бот и Mini App/PWA — это **одна система с общи
 ## 3. Архитектура верхнего уровня
 
 ```
-Telegram-бот (webhook)
+Telegram-бот (long polling или webhook)
         │  напоминания, отчёты, голос/видео, быстрые действия
         ▼
 Backend API (единая точка входа)
         │
-        ├── База данных (Postgres / Supabase)
+        ├── База данных (PostgreSQL)
         ├── AI-оркестратор (роли наставника)
         ├── Очередь фоновых задач (транскрипция, рендер видео, публикация)
-        └── Хранилище файлов (Storage, приватное, с временными ссылками)
+        └── Файловое хранилище (общий том и временные ссылки для внешней доставки)
         ▼
 Mini App / PWA (тот же backend API)
         │  планы, аналитика, дневник, студия контента, настройки
@@ -95,7 +95,7 @@ Mini App / PWA (тот же backend API)
 
 Принципы:
 
-- Один backend, один контракт API для бота и Mini App.
+- Общие PostgreSQL-репозитории и правила данных для бота и Mini App.
 - Аутентификация в Mini App — через Telegram initData, проверяемую на сервере.
 - Все AI-вызовы идут через backend (ключи API никогда не попадают на клиент).
 - Все тяжёлые операции (видео, транскрипция, публикация) — асинхронные фоновые задачи с идемпотентностью и retry.
@@ -414,19 +414,19 @@ UI показывает: исходник, все три варианта, ди�
 
 ---
 
-## 16. Технический стек (рекомендуемый)
+## 16. Технический стек
 
 - **Frontend (Mini App/PWA)**: Next.js (единая кодовая база для Mini App и PWA, встроенный сценарий PWA), Telegram WebApp SDK.
-- **Backend**: Node.js/TypeScript API-сервер.
-- **База данных**: Postgres (рекомендуется Supabase — встроенные RLS и Storage с политиками доступа).
-- **Очереди/фон**: воркеры на очереди задач (например, на основе Postgres-очереди или отдельного брокера), отдельный FFmpeg worker для видео.
-- **AI**: Anthropic API (Claude) как оркестратор ролей; ASR-провайдер для транскрипции с таймкодами.
-- **Хранилище файлов**: Supabase Storage (или совместимый S3-подобный сервис) с приватными бакетами и временными ссылками.
-- **Бот**: Telegram Bot API в режиме webhook.
+- **Backend**: Node.js и TypeScript, npm workspaces.
+- **База данных**: PostgreSQL через `pg`, SQL-миграции и RLS.
+- **Очереди/фон**: очереди PostgreSQL и отдельный воркер для ffmpeg и доставки в соцсети.
+- **AI** с OpenAI Responses API для текстовых ролей и отдельным ASR-провайдером для транскрипции с таймкодами.
+- **Хранилище файлов**: общие файловые тома для воркера и Mini App. Внешняя доставка видео использует временную подписанную HTTPS-ссылку.
+- **Бот**: grammY и Telegram Bot API, long polling или webhook по конфигурации.
 
 ---
 
-## 17. Структура репозитория (монорепозиторий, рекомендация)
+## 17. Структура монорепозитория
 
 ```
 /apps
@@ -434,10 +434,12 @@ UI показывает: исходник, все три варианта, ди�
   /web           — Next.js Mini App / PWA
   /worker        — фоновые задачи: транскрипция, видео, публикация
 /packages
-  /api-client    — общий клиент к backend API (используется bot и web)
+  /telegram      — вызовы Telegram Bot API
   /db            — схема БД, миграции, RLS-политики
   /ai            — оркестратор ролей, промпты, JSON-схемы ответов
   /shared-types  — общие TypeScript-типы
+  /video         — обработка видео и ASR
+  /logger        — общая настройка логирования
 /docs
   PROJECT_SPEC.md (этот файл)
 ```
@@ -451,11 +453,10 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHANNEL_ID=
 TELEGRAM_WEBHOOK_SECRET=
 DATABASE_URL=
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+AI_MODEL=gpt-4.1-mini
 ASR_API_KEY=
-STORAGE_BUCKET_PRIVATE=
+VIDEO_STORAGE_ROOT=
 JWT_SECRET=
 APP_BASE_URL=
 ```

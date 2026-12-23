@@ -36,6 +36,20 @@ Track recurring issues and fragile areas.
 - AI cost spikes and provider rate limits
 - Documentation drift between repository root and application README
 
+### Telegram Auth and Publishing
+- Symptoms: Users can lose access or a confirmed publication can fail.
+- Scope: Telegram initData, session cookies, bot rights, delivery statuses.
+- Workaround: Require plan, focused verification, and explicit approval for sensitive changes.
+- Suspected cause: High coupling to external services and policy rules.
+- Status: High risk surface.
+
+### Deploy and Monitoring
+- Symptoms: app works locally but fails after release, silent production errors, broken env assumptions.
+- Scope: build and runtime config, Docker services, logs, external HTTPS media URL.
+- Workaround: use at least one broader verification step for deploy-sensitive changes.
+- Suspected cause: environment mismatch or missing observability coverage.
+- Status: High risk surface.
+
 ## Resolved Pending Infrastructure Verification
 
 ### Database privilege model used one connection pool

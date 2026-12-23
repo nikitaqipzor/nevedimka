@@ -1,31 +1,40 @@
-# API_CONTRACTS.md
+# Контракты «Невидимки»
 
-Interfaces that changes must preserve unless a migration plan says otherwise.
+## Личное и совместное развитие
 
-## Internal Contracts
-- Web API routes require a verified `nevidimka_session` cookie except `/api/auth/miniapp`.
-- State-changing web API requests pass the central Fetch Metadata CSRF gate.
-- User-owned repository calls receive `userId` and run under `withUserContext`.
-- AI roles return Zod-validated structured responses and log usage/cost metadata.
-- Video jobs move through persisted statuses and may be retried without duplicate publication.
-- Text and video publication require an immutable confirmed snapshot and an idempotency constraint.
+| Маршрут | Контракт |
+| --- | --- |
+| [`/api/story`](story.md) | Итоги, записи, выдача личных медиа, очередь монтажа и расписание. Передача в студию ничего не публикует. |
+| [`/api/ideas/incubator`](incubator.md) | Сохранение, разбор идеи и добавление выбранных шагов. Повтор учитывает версию разбора и уже перенесённые задачи. |
+| [`/api/profile-map`](profile-map.md) | Факты, предложения AI и история версий. Изменения сверяют ревизию записи. |
+| [`/api/capsules`](capsules.md) | Запечатывание, список, открытие по сроку, сверка целей, разрешённые вложения. |
+| [`/api/circles`](circles.md) | В пилоте GET и POST скрывают уроки, аватары, визиты и подарки. Игровая команда получает 409 `GAME_PAUSED`, создание урока и действия над старым уроком получают 409 `LESSONS_PAUSED`. |
+| `/api/today` | При активной цели GET включает список `directions`. Команда `manual_task` принимает необязательное `direction` из текущей миссии. Чужое значение получает 400 `INVALID_DIRECTION`. Без ключа после чек-ина и отчёта сервер возвращает соответственно `requiresManualTask` и `requiresManualProgress`. |
 
-## External Contracts
-- Telegram Mini App authentication: server-side validation of signed `initData`.
-- Telegram Bot API: commands, webhook secret, message/channel publication, media download.
-- Anthropic API: role execution with timeout, retry, rate limit, and structured parsing.
-- OpenAI-compatible ASR: multipart transcription returning verbose JSON segments.
-- Postgres: ordered migrations through `SYSTEM_DATABASE_URL`; transaction-scoped user context through the restricted `DATABASE_URL`; production credentials must differ.
-- Local storage: server-generated paths must remain under `EVIDENCE_STORAGE_ROOT` or `VIDEO_STORAGE_ROOT`; account deletion fails closed on escaped paths.
-- Account deletion: returns a conflict while any owned video asset is `processing` or `rendering`; callers must ask the user to retry after processing stops.
-- ffmpeg/ffprobe: bounded child processes and verified output files.
+## Основные сервисы
 
-## Contract Template
-### Name
-- Owner:
-- Input:
-- Output:
-- Error cases:
-- Idempotency requirements:
-- Auth or RLS implications:
-- Notes:
+| Граница | Контракт |
+| --- | --- |
+| Mini App | `POST /api/auth/miniapp` проверяет Telegram `initData` и выдаёт сессионный cookie. API использует сессию для доступа к данным. |
+| Telegram | Бот получает обновления и отправляет сообщения через Bot API. Публикация требует настроенный канал и право бота на запись. |
+| PostgreSQL | Общий пакет `@nevidimka/db` применяет контекст пользователя для защищённых операций. SQL-миграции задают схему и RLS. |
+| OpenAI | GET для `path`, `today` с активной миссией, `mentor`, `ideas`, `content`, `skills` и `analytics` возвращает `aiConfigured`. Это признак наличия ключа. Доступность модели проверяется во время запроса. Если ответа от модели нет, переписка с наставником не пополняется. |
+| Черновики | `GET /api/content` возвращает `preview` и полный `text` для недавних записей. Без ключа POST в `/api/mentor` и `/api/content` возвращает 503 до создания записи. В студии доступно локальное скачивание текста. При сбое уже вызванного AI-редактора исходник остаётся в истории со статусом `failed`. |
+| Публикации из студии | `GET /api/social?kind=…&id=…` возвращает предпросмотр и состояния площадок. `POST /api/social` проверяет владельца, площадки и актуальность подтверждённой версии. |
+| Instagram | Воркер использует Instagram Graph или Facebook Graph (`INSTAGRAM_LOGIN_MODE=unified`), создаёт контейнер, проверяет готовность видео и публикует. |
+| Threads | Воркер использует Threads Graph, создаёт контейнер `TEXT`, `IMAGE` или `VIDEO` и публикует его. |
+| Медиа | `/api/social/media/` отдаёт утверждённый ролик по временной подписи с поддержкой `GET`, `HEAD` и `Range`. |
+
+## Единая студия
+
+`GET /api/studio` возвращает доступные площадки и историю отправок пользователя. `POST /api/studio` принимает multipart с полями `file`, `caption`, `id` (UUID загрузки) и повторяемым `platforms`. Ответ 202 подтверждает только запись в очередь. Изменение содержимого при том же id возвращает 409. Доступны Telegram, Instagram и Threads. X остаётся ручным.
+
+JPEG и PNG до 20 МиБ преобразуются в JPEG без EXIF, до 1920 пикселей по длинной стороне. Для MP4 проверяется H.264 через ffprobe. Видео отправляется без повторного монтажа. Данные доступны Meta по временной подписи только в статусе sending. Зависшие отправки через 30 минут переходят в uncertain и требуют сверки. Старый сценарий текстов и готовых видео использует отдельный маршрут /api/social.
+
+### Локальный монтаж Reels
+
+`/api/studio/reel` требует сессию, development, loopback Host и заголовок `x-reel: local`. Для POST требуются совпадающий HTTP Origin и действующая проверка CSRF. GET возвращает последнюю версию или версию по id. part=history выдаёт список последних сборок, part=output или digest с id возвращает файл после проверки владельца и источников. POST multipart принимает action save, render или cancel, base как идентификатор предыдущей версии, JSON plan и файлы либо ссылки на уже сохранённые материалы владельца. Ответ на render — JSON состояния очереди. Данные выдаются с private, no-store. 409 означает конфликт версий либо исчерпание попыток, 410 — отзыв источника, 413 — превышение лимита, 422 — неверный материал, 503 — недоступность или пауза.
+
+## Удаление профиля
+
+При статусах видео processing и rendering удаление блокируется. Веб-клиент получает конфликт, бот просит повторить попытку после обработки. После успешного удаления бот сбрасывает сессию.

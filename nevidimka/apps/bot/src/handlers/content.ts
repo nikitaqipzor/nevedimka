@@ -1,7 +1,8 @@
 import {
   addContentVersion,
+  cancelContentDraft,
+  claimTextPublication,
   createContentDraft,
-  createTextPublication,
   getActiveMission,
   getContentDraft,
   getContentVersion,
@@ -17,8 +18,8 @@ import {
 } from "@nevidimka/db";
 import { checkPrivacy, editText } from "@nevidimka/ai";
 import { formatChannelPost, sendChannelMessage, TelegramApiError } from "@nevidimka/telegram";
-import { validateTextLength, type ContentVersionStep } from "@nevidimka/shared-types";
-import { postConfirmKeyboard, postSourceKeyboard, postVersionsKeyboard } from "../keyboards.js";
+import { validateTextLength, type ContentVersion, type ContentVersionStep } from "@nevidimka/shared-types";
+import { postConfirmKeyboard, postPrivacyRetryKeyboard, postSourceKeyboard, postVersionsKeyboard } from "../keyboards.js";
 import { dayNumberFor, todayInTimezone } from "../utils/dates.js";
 import type { BotContext } from "../types.js";
 
@@ -120,7 +121,7 @@ export async function handlePostPick(
     await ctx.reply("Не нашёл эту версию. Попробуй /post ещё раз.");
     return;
   }
-  await finalizeVersion(ctx, draftId, chosen.text, chosen.id);
+  await finalizeVersion(ctx, draftId, chosen.text);
 }
 
 export async function handlePostCustomFinalText(ctx: BotContext, text: string): Promise<void> {
@@ -134,72 +135,81 @@ export async function handlePostCustomFinalText(ctx: BotContext, text: string): 
   }
 
   ctx.session.awaiting = undefined;
-  const userId = ctx.session.userId!;
-  const version = await addContentVersion({
-    userId,
-    draftId: awaiting.draftId,
-    step: "final",
-    text,
-  });
-  await finalizeVersion(ctx, awaiting.draftId, text, version.id, /* alreadyFinal */ true);
+  await finalizeVersion(ctx, awaiting.draftId, text);
 }
 
-/**
- * Runs the privacy check on the chosen text, writes the immutable 'final'
- * snapshot (unless the caller already wrote one — the custom-text path
- * does, to avoid an extra AI-free round trip), and shows the confirm step.
- * Nothing here publishes anything — that only happens in
- * handlePostPublish, on an explicit button press.
- */
-async function finalizeVersion(
-  ctx: BotContext,
-  draftId: string,
-  text: string,
-  chosenVersionId: string,
-  alreadyFinal = false
-): Promise<void> {
+async function finalizeVersion(ctx: BotContext, draftId: string, text: string): Promise<void> {
   const userId = ctx.session.userId!;
-
-  let finalVersionId = chosenVersionId;
-  if (!alreadyFinal) {
-    const finalVersion = await addContentVersion({ userId, draftId, step: "final", text });
-    finalVersionId = finalVersion.id;
+  const draft = await getContentDraft(userId, draftId);
+  if (draft?.status !== "ready_for_review") {
+    await ctx.reply("Черновик недоступен для выбора версии.");
+    return;
   }
-  await setChosenVersion(userId, draftId, finalVersionId);
+  const version = await addContentVersion({ userId, draftId, step: "final", text });
+  if (!await setChosenVersion(userId, draftId, version.id)) {
+    await ctx.reply("Черновик недоступен для выбора версии.");
+    return;
+  }
+  await reviewFinalVersion(ctx, version);
+}
 
-  const { output, tokensIn, tokensOut, costUsd } = await checkPrivacy({ text }, userId);
-  await logAiCall({
-    userId,
-    role: "privacy_guard",
-    input: { draftId },
-    output,
-    tokensIn,
-    tokensOut,
-    costUsd,
-  });
-  await setContentVersionPrivacyFlags(userId, finalVersionId, output.flags);
+export async function handlePostRetryPrivacy(ctx: BotContext, versionId: string): Promise<void> {
+  const userId = ctx.session.userId!;
+  const version = await getContentVersion(userId, versionId);
+  const draft = version && await getContentDraft(userId, version.draftId);
+  if (!version || version.step !== "final" || draft?.status !== "ready_for_review" || draft.chosenVersionId !== version.id) {
+    await ctx.reply("Этот текст больше не выбран. Выбери версию заново.");
+    return;
+  }
+  await reviewFinalVersion(ctx, version);
+}
+
+async function reviewFinalVersion(ctx: BotContext, version: ContentVersion): Promise<void> {
+  const userId = ctx.session.userId!;
+  const { draftId, id: versionId, text } = version;
+  let flags = version.privacyFlags;
+  if (!Array.isArray(flags)) {
+    try {
+      const { output, tokensIn, tokensOut, costUsd } = await checkPrivacy({ text }, userId);
+      await logAiCall({
+        userId, role: "privacy_guard", input: { draftId, versionId }, output, tokensIn, tokensOut, costUsd,
+      });
+      await setContentVersionPrivacyFlags(userId, versionId, output.flags);
+      flags = output.flags;
+    } catch {
+      await ctx.reply("Черновик сохранён. Проверка приватности не завершилась.", {
+        reply_markup: postPrivacyRetryKeyboard(draftId, versionId),
+      });
+      return;
+    }
+  }
+
+  const draft = await getContentDraft(userId, draftId);
+  if (draft?.status !== "ready_for_review" || draft.chosenVersionId !== versionId) return;
 
   let warningsText = "";
-  if (output.flags.length) {
+  if (flags.length) {
     warningsText =
-      "\n\n⚠ Возможные риски:\n" + output.flags.map((f) => `• ${f.note}: «${f.excerpt}»`).join("\n");
+      "\n\n⚠ Возможные риски:\n" + flags.map((f) => `• ${f.note}: «${f.excerpt}»`).join("\n");
   }
 
   await ctx.reply(`Финальный текст:\n\n${text}${warningsText}`, {
-    reply_markup: postConfirmKeyboard(draftId),
+    reply_markup: postConfirmKeyboard(draftId, versionId),
   });
 }
 
 export async function handlePostCancel(ctx: BotContext, draftId: string): Promise<void> {
   const userId = ctx.session.userId!;
-  await updateDraftStatus(userId, draftId, "failed");
-  await ctx.reply("Публикация отменена. Черновик не отправлен.");
+  const cancelled = await cancelContentDraft(userId, draftId);
+  await ctx.reply(cancelled ? "Публикация отменена. Черновик не отправлен." : "Этот черновик уже закрыт для отмены.");
   await ctx.editMessageReplyMarkup().catch(() => {});
 }
 
-export async function handlePostPublish(ctx: BotContext, draftId: string): Promise<void> {
+export async function handlePostPublish(ctx: BotContext, versionId: string): Promise<void> {
   const userId = ctx.session.userId!;
-  const [user, mission] = await Promise.all([getUserById(userId), getActiveMission(userId)]);
+  const [user, mission, version] = await Promise.all([
+    getUserById(userId), getActiveMission(userId), getContentVersion(userId, versionId),
+  ]);
   if (!user || !mission) {
     await ctx.reply("Профиль не найден.");
     return;
@@ -211,21 +221,12 @@ export async function handlePostPublish(ctx: BotContext, draftId: string): Promi
     return;
   }
 
-  const draft = await getContentDraft(userId, draftId);
-  if (!draft || !draft.chosenVersionId) {
-    await ctx.reply("Не нашёл черновик для публикации.");
+  const draft = version && await getContentDraft(userId, version.draftId);
+  if (!version || version.step !== "final" || draft?.chosenVersionId !== version.id) {
+    await ctx.reply("Этот текст больше не выбран. Выбери версию заново.");
     return;
   }
 
-  // Guard against a double-tap (or a redelivered Telegram callback) re-entering
-  // this handler for the same draft: the unique index on publications only
-  // rejects a second row once status='published', so two concurrent 'pending'
-  // inserts both sail through and both get sent to the channel. Reading the
-  // draft's status here — before doing anything irreversible — and bailing
-  // out unless it's still "ready_for_review" closes that window; the
-  // updateDraftStatus(...,"publishing") call right below flips the status as
-  // the very first side effect so a second, near-simultaneous tap sees
-  // "publishing" (not "ready_for_review") and stops here too.
   if (draft.status !== "ready_for_review") {
     if (draft.status === "publishing") {
       await ctx.reply("Пост уже публикуется, подожди немного.");
@@ -234,13 +235,14 @@ export async function handlePostPublish(ctx: BotContext, draftId: string): Promi
     } else {
       await ctx.reply("Черновик недоступен для публикации. Попробуй собрать пост заново через /post.");
     }
-    await ctx.editMessageReplyMarkup().catch(() => {});
     return;
   }
 
-  const version = await getContentVersion(userId, draft.chosenVersionId);
-  if (!version) {
-    await ctx.reply("Не нашёл финальный текст.");
+  const draftId = draft.id;
+  if (!Array.isArray(version.privacyFlags)) {
+    await ctx.reply("Сначала заверши проверку приватности.", {
+      reply_markup: postPrivacyRetryKeyboard(draftId, version.id),
+    });
     return;
   }
 
@@ -248,25 +250,32 @@ export async function handlePostPublish(ctx: BotContext, draftId: string): Promi
   const dayNumber = dayNumberFor(user.day0Date, today);
   const html = formatChannelPost({ dayNumber, programLength: user.programLength, text: version.text });
 
-  await updateDraftStatus(userId, draftId, "publishing");
-  const publication = await createTextPublication({
+  const publication = await claimTextPublication({
     userId,
     draftId,
     contentVersionId: version.id,
     channelId,
     publishedHtml: html,
   });
+  if (!publication) {
+    await ctx.reply("Выбранная версия изменилась или публикация уже началась.");
+    return;
+  }
 
+  let messageId: number;
   try {
     const result = await sendChannelMessage({ botToken }, channelId, html);
-    await markPublicationSent(userId, publication.id, result.messageId);
-    await updateDraftStatus(userId, draftId, "published");
-    await ctx.reply("Опубликовано в канале. Сохранено как доказательство прогресса.");
+    messageId = result.messageId;
   } catch (err) {
-    const message = err instanceof TelegramApiError ? err.message : "неизвестная ошибка";
-    await markPublicationFailed(userId, publication.id, message);
-    await updateDraftStatus(userId, draftId, "failed");
-    await ctx.reply(`Не удалось опубликовать: ${message}. Попробуй ещё раз через /post.`);
+    if (err instanceof TelegramApiError) {
+      await markPublicationFailed(userId, publication.id, err.message);
+      await ctx.reply("Telegram отклонил публикацию. Черновик сохранён, можно нажать «Опубликовать» ещё раз.");
+    } else {
+      await ctx.reply("Не удалось подтвердить отправку. Проверь канал. Черновик сохранён.");
+    }
+    return;
   }
+  await markPublicationSent(userId, publication.id, messageId);
+  await ctx.reply("Опубликовано в канале. Сохранено как доказательство прогресса.");
   await ctx.editMessageReplyMarkup().catch(() => {});
 }

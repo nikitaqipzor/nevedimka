@@ -1,7 +1,10 @@
 import "dotenv/config";
-import { claimVideoAssetsForProcessing, recoverStaleVideoJobs } from "@nevidimka/db";
+import { claimVideoAssetsForProcessing, dueStoryOwners, recoverStaleVideoJobs, scheduleNextStory } from "@nevidimka/db";
 import { createLogger } from "@nevidimka/logger";
 import { processConfirmedAsset, processUploadedAsset } from "./jobs.js";
+import { processSocialDeliveries } from "./social-jobs.js";
+import { processStudioDelivery } from "./studio-jobs.js";
+import { processStoryExport } from "./story-jobs.js";
 
 const log = createLogger("worker");
 
@@ -14,7 +17,7 @@ const STALE_JOB_MINUTES = Number(process.env.WORKER_STALE_JOB_MINUTES ?? 15);
  */
 const MAX_JOB_ATTEMPTS = Number(process.env.WORKER_MAX_JOB_ATTEMPTS ?? 3);
 
-async function tick(): Promise<void> {
+async function tickVideo(): Promise<void> {
   try {
     const { requeued, deadLettered } = await recoverStaleVideoJobs(
       STALE_JOB_MINUTES,
@@ -54,18 +57,50 @@ async function tick(): Promise<void> {
   }
 }
 
-async function main(): Promise<void> {
-  log.info({ pollIntervalMs: POLL_INTERVAL_MS }, "video worker started");
-  // Sequential polling loop (not setInterval): guarantees the next poll
-  // never overlaps a still-running ffmpeg job, which matters since a
-  // single video's pipeline can easily take longer than the poll interval.
-  for (;;) {
-    await tick();
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+async function tickSocial(): Promise<void> {
+  try {
+    await processSocialDeliveries();
+  } catch {
+    log.error("social publication tick failed");
   }
 }
 
-main().catch((err) => {
+async function tickStudio(): Promise<void> {
+  try {
+    await processStudioDelivery();
+  } catch {
+    log.error("studio publication tick failed");
+  }
+}
+
+async function tickStory(): Promise<void> {
+  try {
+    await processStoryExport();
+  } catch {
+    log.error("story export tick failed");
+  }
+}
+
+async function tickStoryCalendar() {
+  try {
+    for (const owner of await dueStoryOwners()) {
+      await scheduleNextStory(owner).catch(() => log.error("story schedule failed"));
+    }
+  } catch {
+    log.error("story calendar unavailable");
+  }
+}
+
+async function poll(tick: () => Promise<void>, interval = POLL_INTERVAL_MS): Promise<never> {
+  // Each queue waits for its own job to finish before claiming more work.
+  for (;;) {
+    await tick();
+    await new Promise((resolve) => setTimeout(resolve, interval));
+  }
+}
+
+log.info({ pollIntervalMs: POLL_INTERVAL_MS }, "worker started");
+Promise.all([poll(tickVideo), poll(tickSocial), poll(tickStudio), poll(tickStory), poll(tickStoryCalendar, 60_000)]).catch((err) => {
   log.fatal({ err }, "fatal error in worker");
   process.exit(1);
 });

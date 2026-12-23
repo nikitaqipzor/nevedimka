@@ -1,0 +1,178 @@
+:root {
+  --base: 17 19 22;
+  --panel: 25 28 32;
+  --panel-raised: 32 36 42;
+  --line: 42 46 53;
+  --ink: 233 230 222;
+  --ink-dim: 139 144 154;
+  --ink-faint: 86 91 100;
+  --brass: 201 162 39;
+  --brass-dim: 138 114 32;
+  --slate: 91 124 153;
+  --done: 92 138 102;
+  --warn: 180 100 58;
+}
+
+.north-app {
+  --base: 8 15 31;
+  --panel: 21 34 55;
+  --panel-raised: 31 49 73;
+  --line: 54 73 100;
+  --ink: 240 247 255;
+  --ink-dim: 193 209 232;
+  --ink-faint: 155 174 201;
+  --brass: 133 237 216;
+  --brass-dim: 86 173 166;
+  --slate: 150 206 250;
+  --done: 136 230 173;
+  --warn: 255 172 131;
+  --radius: 20px;
+  --action: 26px;
+  min-height: 100dvh;
+  background: rgb(var(--base));
+  color: rgb(var(--ink));
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  color-scheme: dark;
+}
+.north-app[data-theme="light"] {
+  --base: 252 248 242;
+  --panel: 255 253 249;
+  --panel-raised: 243 236 227;
+  --line: 213 207 195;
+  --ink: 25 47 64;
+  --ink-dim: 63 83 99;
+  --ink-faint: 85 102 112;
+  --brass: 154 64 31;
+  --brass-dim: 158 84 53;
+  --slate: 34 94 130;
+  --done: 26 103 66;
+  --warn: 157 54 28;
+  --radius: 13px;
+  --action: 12px;
+  color-scheme: light;
+}
+.north-app[data-theme="live"] {
+  --base: 23 20 46;
+  --panel: 50 33 64;
+  --panel-raised: 67 46 83;
+  --line: 98 76 110;
+  --ink: 255 248 247;
+  --ink-dim: 230 210 228;
+  --ink-faint: 200 179 209;
+  --brass: 255 189 147;
+  --brass-dim: 217 150 133;
+  --radius: 17px;
+  --action: 14px;
+}
+.north-app[data-theme="live"][data-phase="dawn"] {
+  --base: 46 39 54; --panel: 68 49 64; --panel-raised: 89 62 72;
+  --brass: 255 211 161; --line: 113 85 90;
+}
+.north-app[data-theme="live"][data-phase="day"] {
+  --base: 16 40 65; --panel: 23 58 84; --panel-raised: 27 78 104;
+  --brass: 146 235 242; --line: 58 98 127; --ink-dim: 211 231 242; --ink-faint: 179 212 226;
+}
+.north-app[data-theme="live"][data-phase="night"] {
+  --base: 15 23 48; --panel: 27 39 73; --panel-raised: 35 55 102;
+  --brass: 191 203 255; --line: 65 79 121; --ink-faint: 175 189 223;
+}
+.north-app :focus-visible { outline-color: rgb(var(--brass)); }
+.north-app main .rounded-md { border-radius: var(--radius); }
+.north-app main .rounded-sm { border-radius: 11px; }
+.north-app main button.bg-brass { border-radius: var(--action); font-weight: 600; }
+.north-app[data-theme="premium"] main button.bg-brass {
+  background-image: linear-gradient(110deg, rgb(var(--brass)), #a8e4ff);
+}
+.north-app[data-theme="light"] main button.bg-brass { background: #244857; }
+.north-app[data-theme="premium"] main .shadow-panel {
+  background-image: linear-gradient(140deg, #8ccee817, transparent);
+}
+.north-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 5px 20px 0;
+}
+.north-header.scenic { height: clamp(168px, 25svh, 229px); }
+.north-app[data-theme="live"] .scenic { height: clamp(192px, 28svh, 250px); }
+.north-scene { width: 100%; height: 100%; display: block; }
+.scenic .north-scene, .scenic::after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.scenic::after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(rgb(var(--base) / .58), transparent 42%, transparent 76%, rgb(var(--base))),
+    radial-gradient(ellipse at 50% 43%, #06142d91, transparent 52%);
+}
+[data-theme="light"] .scenic::after {
+  background: linear-gradient(#f1f9fabb, transparent 52%, transparent 80%, rgb(var(--base))),
+    radial-gradient(ellipse at 16% 39%, #ffe6c7d1, transparent 56%);
+}
+[data-theme="live"] .scenic::after {
+  background: linear-gradient(#11162aca, transparent 70%, rgb(var(--base))),
+    radial-gradient(ellipse at 12% 38%, #13163094, transparent 52%);
+}
+.north-bar, .north-bar a, .north-weather, .north-nav a { display: flex; align-items: center; }
+.north-bar { gap: 12px; }
+.north-bar a { gap: 6px; min-height: 44px; font-size: 13px; font-weight: 500; }
+.north-bar .north-brand { margin-right: auto; font-size: 17px; font-weight: 650; letter-spacing: -.04em; }
+.north-bar a:last-child { justify-content: center; width: 44px; margin-inline: -7px -11px; }
+.north-title {
+  margin-top: 12px;
+  font-size: clamp(32px, 9.4vw, 42px);
+  line-height: 1.13;
+  font-weight: 600;
+  letter-spacing: -.045em;
+  text-shadow: 0 2px 16px #06163160;
+}
+[data-theme="premium"] .north-title { text-align: center; margin-top: 24px; }
+[data-theme="light"] .north-title { font-family: Georgia, serif; text-shadow: none; }
+.north-weather { position: absolute; right: 16px; bottom: 9px; gap: 6px; }
+.north-weather select {
+  background: #121529b8;
+  border: 1px solid #ffffff4d;
+  color: white;
+  padding: 0 8px;
+  font-size: 13px;
+  min-height: 42px;
+  border-radius: 24px;
+}
+.north-weather option { color: white; background: #17142e; }
+.north-picker { padding-bottom: 16px; border-bottom: 1px solid rgb(var(--line)); }
+.north-sample {
+  position: relative;
+  padding-bottom: 8px;
+  border: 2px solid rgb(var(--line));
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 550;
+  background: rgb(var(--panel));
+  overflow: hidden;
+}
+.north-sample .north-scene { height: auto; aspect-ratio: 1.48; margin-bottom: 6px; }
+.north-sample[aria-pressed="true"] { border-color: rgb(var(--brass)); color: rgb(var(--brass)); }
+.north-sample svg {
+  position: absolute; top: 5px; right: 5px; padding: 2px;
+  background: rgb(var(--brass)); color: rgb(var(--base)); border-radius: 50%;
+}
+.north-nav ul { padding: 5px; }
+.north-nav a { border-radius: 15px; font-size: 11px; letter-spacing: -.015em; }
+.north-nav a[aria-current="page"] { background: rgb(var(--brass) / .11); }
+.north-nav a[aria-current="page"] span { color: rgb(var(--brass)); font-weight: 600; }
+[data-theme="premium"] .north-nav {
+  width: calc(100% - 24px); max-width: 424px; bottom: calc(9px + env(safe-area-inset-bottom));
+  border: 1px solid rgb(var(--line)); background: rgb(var(--panel) / .94); border-radius: 23px;
+  box-shadow: 0 5px 20px #02051155;
+}
+.north-app[data-motion="true"] .scenic .north-scene { animation: north-fade .38s ease-out; }
+@keyframes north-fade { from { opacity: .45; } to { opacity: 1; } }
+@media (max-width: 350px) {
+  .north-header { padding-inline: 14px; }
+  .north-bar { gap: 5px; }
+  .north-bar .north-brand { font-size: 15px; }
+  .north-bar a { font-size: 12px; }
+  .north-nav a { font-size: 10px; }
+}

@@ -10,6 +10,7 @@ import {
 import { AiRateLimitExceededError, editText } from "@nevidimka/ai";
 import { validateTextLength } from "@nevidimka/shared-types";
 import { requireSession } from "@/lib/session";
+import { isAiConfigured } from "@/lib/aiAvailability";
 
 export async function GET(): Promise<NextResponse> {
   const session = await requireSession();
@@ -22,9 +23,12 @@ export async function GET(): Promise<NextResponse> {
 
   const recentEvidences = evidences
     .filter((e) => e.rawText || e.transcript)
-    .map((e) => ({ id: e.id, preview: (e.rawText ?? e.transcript ?? "").slice(0, 80) }));
+    .map((e) => {
+      const text = e.rawText || e.transcript || "";
+      return { id: e.id, preview: text.slice(0, 80), text };
+    });
 
-  return NextResponse.json({ drafts, recentEvidences });
+  return NextResponse.json({ drafts, recentEvidences, aiConfigured: isAiConfigured() });
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -35,7 +39,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const body = (await req.json().catch(() => null)) as
     | { sourceText?: string; sourceEvidenceId?: string }
     | null;
-  const sourceText = body?.sourceText?.trim();
+  const sourceText = typeof body?.sourceText === "string" ? body.sourceText.trim() : "";
   if (!sourceText) {
     return NextResponse.json({ code: "BAD_REQUEST", message: "sourceText is required" }, { status: 400 });
   }
@@ -44,6 +48,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ code: "TEXT_TOO_LONG", message: lengthError }, { status: 400 });
   }
 
+  if (!isAiConfigured()) {
+    return NextResponse.json({ code: "EDITOR_UNAVAILABLE", message: "AI-редактор пока не подключён. Сохрани текст на устройство." }, { status: 503 });
+  }
   const draft = await createContentDraft({
     userId,
     sourceText,
@@ -56,11 +63,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     editResult = await editText({ sourceText }, userId);
   } catch (err) {
+    await updateDraftStatus(userId, draft.id, "failed");
     if (err instanceof AiRateLimitExceededError) {
-      await updateDraftStatus(userId, draft.id, "failed");
       return NextResponse.json({ code: "AI_RATE_LIMIT_EXCEEDED", message: err.message }, { status: 429 });
     }
-    throw err;
+    return NextResponse.json({ code: "EDITOR_UNAVAILABLE", message: "Редактор временно недоступен. Исходный текст сохранён в истории." }, { status: 503 });
   }
   const { output, tokensIn, tokensOut, costUsd } = editResult;
   await logAiCall({

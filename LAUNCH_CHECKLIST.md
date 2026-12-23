@@ -21,11 +21,9 @@ username (должен заканчиваться на `bot`).
 **Зачем обязательно**: без этого бот отвечает любому, кто его найдёт, а не
 только вам.
 
-### 3. Ключ Anthropic (для всех AI-функций — планировщик дня, наставник,
-редактор текста и т.д.)
-**Где**: [console.anthropic.com](https://console.anthropic.com) → API
-Keys → Create Key.
-**Вписать в `.env`**: `ANTHROPIC_API_KEY`
+### 3. Ключ OpenAI для текстовых AI-ролей
+
+Создайте ключ проекта в [OpenAI Platform](https://platform.openai.com/api-keys) и задайте `OPENAI_API_KEY`. Планировщик, наставник и редактор по умолчанию используют `gpt-4.1-mini`.
 **Стоит денег** — по фактическому использованию токенов. Rate limit в
 коде (`AI_RATE_LIMIT_MAX_CALLS=40` в час) защищает от случайного перерасхода.
 
@@ -103,7 +101,8 @@ OpenAI API — см. `README.md`, раздел про ASR. Без этого к�
 # обязательно
 TELEGRAM_BOT_TOKEN=
 OWNER_TELEGRAM_ID=
-ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+AI_MODEL=gpt-4.1-mini
 DATABASE_URL=
 JWT_SECRET=
 

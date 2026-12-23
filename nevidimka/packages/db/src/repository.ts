@@ -36,6 +36,7 @@ import { join } from "node:path";
 import { assertAccountDeletionCanProceed } from "./accountDeletion.js";
 import { withSystemContext, withUserContext } from "./client.js";
 import { deleteLocalStorageEntries, resolveLocalStorageRoots } from "./storageCleanup.js";
+import type { PoolClient } from "pg";
 
 // --- row mappers -----------------------------------------------------------
 
@@ -418,16 +419,20 @@ export async function getRecentPlans(
 
 // --- tasks -----------------------------------------------------------------
 
-export async function createTask(params: {
+interface TaskInput {
+  title: string;
+  estimateMinutes?: number;
+  direction?: string;
+}
+
+type CreateTaskParams = TaskInput & {
   userId: string;
   dailyPlanId?: string;
   missionId?: string;
-  title: string;
   isMainTask?: boolean;
-  estimateMinutes?: number;
-  direction?: string;
-}): Promise<Task> {
-  return withUserContext(params.userId, async (client) => {
+};
+
+async function insertTask(client: PoolClient, params: CreateTaskParams): Promise<Task> {
     const r = await client.query(
       `insert into tasks (user_id, daily_plan_id, mission_id, title, is_main_task, estimate_minutes, direction)
        values ($1, $2, $3, $4, $5, $6, $7) returning *`,
@@ -449,6 +454,47 @@ export async function createTask(params: {
       ]);
     }
     return task;
+}
+
+export async function createTask(params: CreateTaskParams): Promise<Task> {
+  return withUserContext(params.userId, (client) => insertTask(client, params));
+}
+
+/** Commits one plan across both clients. A retry or competing save keeps the first plan. */
+export async function savePlannedTasks(params: {
+  userId: string;
+  dailyPlanId: string;
+  missionId: string;
+  mainTask: TaskInput;
+  additionalTasks?: TaskInput[];
+  summary?: string;
+}): Promise<{ task: Task; created: boolean }> {
+  const { userId, dailyPlanId, missionId } = params;
+  return withUserContext(userId, async (client) => {
+    const { rows: [plan] } = await client.query(
+      "select main_task_id from daily_plans where id = $1 and user_id = $2 for update",
+      [dailyPlanId, userId]
+    );
+    if (!plan) throw new Error("Daily plan not found");
+    if (plan.main_task_id) {
+      const { rows: [existing] } = await client.query(
+        "select * from tasks where id = $1 and user_id = $2",
+        [plan.main_task_id, userId]
+      );
+      if (!existing) throw new Error("Daily plan main task not found");
+      return { task: mapTask(existing), created: false };
+    }
+
+    const task = await insertTask(client, { userId, dailyPlanId, missionId, ...params.mainTask, isMainTask: true });
+    for (const additional of params.additionalTasks ?? []) {
+      await insertTask(client, { userId, dailyPlanId, missionId, ...additional });
+    }
+    if (params.summary) {
+      await client.query("update daily_plans set ai_summary = $2 where id = $1 and user_id = $3", [
+        dailyPlanId, params.summary, userId,
+      ]);
+    }
+    return { task, created: true };
   });
 }
 
@@ -554,6 +600,47 @@ export async function addEvidence(params: {
       ]
     );
     return mapEvidence(r.rows[0]);
+  });
+}
+
+/** Persist the original text even when the reviewer is unavailable. Replays reuse it. */
+export async function saveTaskTextReport(userId: string, taskId: string, text: string): Promise<void> {
+  await withUserContext(userId, async (client) => {
+    const owned = await client.query("select id from tasks where id = $1 and user_id = $2 for update", [taskId, userId]);
+    if (!owned.rows.length) throw new Error("Task not found");
+    await client.query(
+      `insert into evidences (user_id, task_id, kind, raw_text)
+       select $1, $2, 'text', $3
+       where not exists (
+         select 1 from evidences where user_id = $1 and task_id = $2 and kind = 'text' and raw_text = $3
+       )`,
+      [userId, taskId, text]
+    );
+  });
+}
+
+export async function setReportedTaskProgress(userId: string, taskId: string, percent: number): Promise<Task | null> {
+  return withUserContext(userId, async (client) => {
+    const result = await client.query(
+      `update tasks set status = case when $3::integer = 100 then 'done' else 'partially_done' end,
+                        completion_percent = $3, updated_at = now()
+       where id = $1 and user_id = $2 and status <> 'done'
+         and exists (select 1 from evidences where user_id = $2 and task_id = $1)
+       returning *`,
+      [taskId, userId, percent]
+    );
+    return result.rows.length ? mapTask(result.rows[0]) : null;
+  });
+}
+
+export async function listTaskIdsWithEvidenceForPlan(userId: string, planId: string): Promise<string[]> {
+  return withUserContext(userId, async (client) => {
+    const { rows } = await client.query(
+      `select id from tasks where daily_plan_id = $1 and user_id = $2
+       and exists (select 1 from evidences where task_id = tasks.id and user_id = $2)`,
+      [planId, userId]
+    );
+    return rows.map((row) => row.id);
   });
 }
 
@@ -971,13 +1058,29 @@ export async function setChosenVersion(
   userId: string,
   draftId: string,
   versionId: string
-): Promise<ContentDraft> {
+): Promise<ContentDraft | null> {
   return withUserContext(userId, async (client) => {
     const r = await client.query(
-      "update content_drafts set chosen_version_id = $2, updated_at = now() where id = $1 and user_id = $3 returning *",
+      `update content_drafts set chosen_version_id = $2, updated_at = now()
+       where id = $1 and user_id = $3 and status = 'ready_for_review'
+         and exists (select 1 from content_versions
+                     where id = $2 and draft_id = $1 and user_id = $3 and step = 'final')
+       returning *`,
       [draftId, versionId, userId]
     );
-    return mapContentDraft(r.rows[0]);
+    return r.rowCount ? mapContentDraft(r.rows[0]) : null;
+  });
+}
+
+export async function cancelContentDraft(userId: string, draftId: string): Promise<ContentDraft | null> {
+  return withUserContext(userId, async (client) => {
+    const result = await client.query(
+      `update content_drafts set status = 'failed', updated_at = now()
+       where id = $1 and user_id = $2 and status not in ('publishing', 'published')
+       returning *`,
+      [draftId, userId],
+    );
+    return result.rowCount ? mapContentDraft(result.rows[0]) : null;
   });
 }
 
@@ -1047,28 +1150,46 @@ export async function setContentVersionPrivacyFlags(
   });
 }
 
-/**
- * Records a text-post publish attempt. The unique index on
- * publications(draft_id) WHERE status = 'published' (see migration
- * 004_release3.sql) means a second call for the same draft after a
- * successful publish fails at the database level, not just in application
- * logic — belt-and-suspenders idempotency for the "no duplicate posts" rule.
- */
-export async function createTextPublication(params: {
+interface TextPublicationInput {
   userId: string;
   draftId: string;
   contentVersionId: string;
   channelId: string;
   publishedHtml: string;
-}): Promise<Publication> {
-  return withUserContext(params.userId, async (client) => {
-    const r = await client.query(
-      `insert into publications (user_id, draft_id, content_version_id, channel_id, published_html, status)
-       values ($1, $2, $3, $4, $5, 'pending') returning *`,
-      [params.userId, params.draftId, params.contentVersionId, params.channelId, params.publishedHtml]
-    );
-    return mapPublication(r.rows[0]);
-  });
+}
+
+async function insertTextPublication(client: PoolClient, params: TextPublicationInput): Promise<Publication> {
+  const r = await client.query(
+    `insert into publications (user_id, draft_id, content_version_id, channel_id, published_html, status)
+     values ($1, $2, $3, $4, $5, 'pending') returning *`,
+    [params.userId, params.draftId, params.contentVersionId, params.channelId, params.publishedHtml],
+  );
+  return mapPublication(r.rows[0]);
+}
+
+export async function createTextPublication(params: TextPublicationInput): Promise<Publication> {
+  return withUserContext(params.userId, (client) => insertTextPublication(client, params));
+}
+
+/** Claim the selected, checked version and create the pending record in one transaction. */
+export async function claimTextPublication(params: TextPublicationInput): Promise<Publication | null> {
+  try {
+    return await withUserContext(params.userId, async (client) => {
+      const result = await client.query(
+        `update content_drafts set status = 'publishing', updated_at = now()
+         where id = $1 and user_id = $2 and chosen_version_id = $3 and status = 'ready_for_review'
+           and exists (select 1 from content_versions
+                       where id = $3 and draft_id = $1 and user_id = $2 and step = 'final'
+                         and jsonb_typeof(privacy_flags) = 'array')`,
+        [params.draftId, params.userId, params.contentVersionId],
+      );
+      return result.rowCount ? insertTextPublication(client, params) : null;
+    });
+  } catch (err) {
+    const conflict = err as { code?: string; constraint?: string };
+    if (conflict.code === "23505" && conflict.constraint === "uq_publications_draft_published") return null;
+    throw err;
+  }
 }
 
 /**
@@ -1105,7 +1226,15 @@ export async function markPublicationSent(
        where id = $1 and user_id = $3 returning *`,
       [publicationId, telegramMessageId, userId]
     );
-    return mapPublication(r.rows[0]);
+    const publication = mapPublication(r.rows[0]);
+    if (publication.draftId) {
+      await client.query(
+        `update content_drafts set status = 'published', updated_at = now()
+         where id = $1 and user_id = $2 and status = 'publishing'`,
+        [publication.draftId, userId],
+      );
+    }
+    return publication;
   });
 }
 
@@ -1121,7 +1250,15 @@ export async function markPublicationFailed(
        where id = $1 and user_id = $3 returning *`,
       [publicationId, errorMessage, userId]
     );
-    return mapPublication(r.rows[0]);
+    const publication = mapPublication(r.rows[0]);
+    if (publication.draftId) {
+      await client.query(
+        `update content_drafts set status = 'ready_for_review', updated_at = now()
+         where id = $1 and user_id = $2 and status = 'publishing'`,
+        [publication.draftId, userId],
+      );
+    }
+    return publication;
   });
 }
 
@@ -1599,10 +1736,8 @@ export async function createVideoTranscript(params: {
 // --- data export & account deletion (PROJECT_SPEC.md section 15) ---------
 
 /**
- * Tables keyed by user_id — every table with user-owned rows except
- * `users` itself (keyed by `id`) and `milestones` (ownership is
- * transitive through mission_id, no user_id column of its own; included
- * separately below via a join).
+ * Private JSON data keyed by user_id. Special cases below exclude blobs,
+ * other participants' records and time-locked letters.
  */
 const EXPORTABLE_USER_ID_TABLES = [
   "missions",
@@ -1611,6 +1746,12 @@ const EXPORTABLE_USER_ID_TABLES = [
   "focus_sessions",
   "evidences",
   "ideas",
+  "idea_incubator",
+  "profile_map_entries",
+  "profile_map_versions",
+  "story_schedules",
+  "capsule_envelopes",
+  "circle_members",
   "ai_logs",
   "mentor_messages",
   "content_drafts",
@@ -1620,12 +1761,13 @@ const EXPORTABLE_USER_ID_TABLES = [
   "video_transcripts",
   "video_cut_plans",
   "video_renders",
+  "social_deliveries",
   "privacy_flags",
 ] as const;
 
 /**
- * Collects every row this user owns, across every table, into one JSON-
- * serializable object — the "export my data" half of section 15's privacy
+ * Collects the user's data into one JSON-serializable object — the
+ * "export my data" half of section 15's privacy
  * requirement. Runs under withUserContext, so RLS scopes every query to
  * this user regardless of which table is being read; the explicit
  * `user_id = $1` filters below are defense-in-depth on top of that, same
@@ -1651,6 +1793,31 @@ export async function exportUserData(userId: string): Promise<Record<string, unk
       const r = await client.query(`select * from ${table} where user_id = $1`, [userId]);
       result[table] = r.rows;
     }
+
+    // The application may connect as a role with BYPASSRLS. Check both
+    // ownership and release time even when an RLS policy does the same.
+    result.capsule_contents = (await client.query(
+      `select c.id, c.letter, c.mime, c.goals from capsule_contents c
+       join capsule_envelopes e using (user_id, id, deliver_at)
+       where c.user_id=$1 and c.deliver_at <= now() and e.opened_at is not null`, [userId]
+    )).rows;
+    result.story_entries = (await client.query(
+      "select id, day, mission_id, note, mime, created_at from story_entries where user_id=$1", [userId]
+    )).rows;
+    result.story_exports = (await client.query(
+      "select id, kind, end_day, status, skipped, created_at from story_exports where user_id=$1", [userId]
+    )).rows;
+    result.circle_rooms = (await client.query(
+      "select id, title from circle_rooms where owner_id=$1", [userId]
+    )).rows;
+    result.circle_activities = (await client.query(
+      `select a.id, a.room_id, a.kind, a.title, a.target, a.created_at from circle_activities a
+       join circle_members m on m.id=a.author_id and m.room_id=a.room_id where m.user_id=$1`, [userId]
+    )).rows;
+    result.circle_progress = (await client.query(
+      `select p.room_id, p.activity_id, p.steps from circle_progress p
+       join circle_members m on m.id=p.member_id and m.room_id=p.room_id where m.user_id=$1`, [userId]
+    )).rows;
 
     return result;
   });

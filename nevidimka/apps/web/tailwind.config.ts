@@ -1,29 +1,23 @@
 import type { Config } from "tailwindcss";
 
-/**
- * Design tokens for "Невидимка" — a private daily-discipline log, not a
- * marketing surface. Deliberately avoiding the templated warm-cream/serif
- * and near-black/acid-accent defaults: this reads as a quiet operational
- * instrument (mission log / field terminal), fixed-dark regardless of the
- * host Telegram theme, with one restrained brass accent doing all the work.
- */
+// RGB channels keep opacity utilities working in each North theme.
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        base: "#111316", // page background
-        panel: "#191c20", // card/panel surface
-        "panel-raised": "#20242a", // hover/active surface
-        line: "#2a2e35", // hairline borders
-        ink: "#E9E6DE", // primary text (warm off-white, not pure white)
-        "ink-dim": "#8B909A", // secondary text
-        "ink-faint": "#565B64", // tertiary / placeholder
-        brass: "#C9A227", // single accent: progress, active states, focus
-        "brass-dim": "#8A7220",
-        slate: "#5B7C99", // cool secondary accent: informational tags
-        done: "#5C8A66", // completion state (desaturated green, not neon)
-        warn: "#B4643A", // postponed/attention (desaturated clay, not alarm-red)
+        base: "rgb(var(--base) / <alpha-value>)",
+        panel: "rgb(var(--panel) / <alpha-value>)",
+        "panel-raised": "rgb(var(--panel-raised) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        "ink-dim": "rgb(var(--ink-dim) / <alpha-value>)",
+        "ink-faint": "rgb(var(--ink-faint) / <alpha-value>)",
+        brass: "rgb(var(--brass) / <alpha-value>)",
+        "brass-dim": "rgb(var(--brass-dim) / <alpha-value>)",
+        slate: "rgb(var(--slate) / <alpha-value>)",
+        done: "rgb(var(--done) / <alpha-value>)",
+        warn: "rgb(var(--warn) / <alpha-value>)",
       },
       fontFamily: {
         mono: [

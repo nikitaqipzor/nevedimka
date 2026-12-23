@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { setChannelId } from "@nevidimka/db";
-import { getBotChatMember, getMe, sendChannelMessage, TelegramApiError } from "@nevidimka/telegram";
+import { verifyChannelAccess, sendChannelMessage, TelegramApiError } from "@nevidimka/telegram";
 import { requireSession } from "@/lib/session";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -19,21 +19,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const me = await getMe({ botToken });
-    const membership = await getBotChatMember({ botToken }, channelId, me.id);
-
-    if (membership.status !== "administrator" && membership.status !== "creator") {
+    if (!(await verifyChannelAccess(channelId, session.telegramId, process.env))) {
       return NextResponse.json(
         {
           code: "NOT_ADMIN",
-          message: "Бот не администратор этого канала. Добавь его в администраторы и попробуй снова.",
+          message: "Проверь, что у тебя и у бота есть права администратора с возможностью публиковать в этом канале.",
         },
-        { status: 422 }
-      );
-    }
-    if (membership.can_post_messages === false) {
-      return NextResponse.json(
-        { code: "CANNOT_POST", message: "У бота нет права публиковать сообщения в этом канале." },
         { status: 422 }
       );
     }

@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { addIdea, listInboxIdeas } from "@nevidimka/db";
 import { validateTextLength } from "@nevidimka/shared-types";
 import { requireSession } from "@/lib/session";
+import { isAiConfigured } from "@/lib/aiAvailability";
 
 export async function GET(): Promise<NextResponse> {
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
 
   const ideas = await listInboxIdeas(session.userId);
-  return NextResponse.json({ ideas });
+  return NextResponse.json({ ideas, aiConfigured: isAiConfigured() });
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import type { VideoAsset } from "@nevidimka/shared-types";
 import { apiFetch } from "@/lib/apiClient";
 import { Eyebrow, GhostButton, Panel, PrimaryButton } from "@/components/ui";
+import { SocialPublishing } from "@/components/SocialPublishing";
 
 export default function VideoDetailPage() {
   const params = useParams<{ id: string }>();
@@ -90,6 +91,9 @@ export default function VideoDetailPage() {
             {asset.status === "failed" ? `Ошибка: ${asset.errorMessage ?? "неизвестная"}` : "Отменено."}
           </div>
         </Panel>
+      )}
+      {asset.status !== "uploaded" && asset.status !== "processing" && asset.status !== "cancelled" && (
+        <SocialPublishing key={asset.id} kind="video" id={asset.id} sourceState={asset.status} />
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import {
   deleteUserAccount,
   exportUserData,
 } from "@nevidimka/db";
+import { initialSession } from "../session.js";
 import type { BotContext } from "../types.js";
 
 export async function handleExportRequest(ctx: BotContext): Promise<void> {
@@ -46,6 +47,6 @@ export async function handleDeleteConfirmText(ctx: BotContext, text: string): Pr
     }
     throw error;
   }
-  ctx.session.userId = undefined;
+  ctx.session = initialSession();
   await ctx.reply("Аккаунт и все данные удалены. Напиши /start, если захочешь начать заново.");
 }

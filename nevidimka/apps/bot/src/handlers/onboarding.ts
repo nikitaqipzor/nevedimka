@@ -1,5 +1,6 @@
 import { createMilestone, createMission, getActiveMission, logAiCall, setProgramLength } from "@nevidimka/db";
 import { draftMission } from "@nevidimka/ai";
+import { createLogger } from "@nevidimka/logger";
 import { validateTextLength } from "@nevidimka/shared-types";
 import {
   day0ConfirmKeyboard,
@@ -8,7 +9,9 @@ import {
   missionDraftKeyboard,
   programLengthKeyboard,
 } from "../keyboards.js";
-import type { BotContext } from "../types.js";
+import type { BotContext, SessionData } from "../types.js";
+
+const log = createLogger("bot:onboarding");
 
 export async function startOnboarding(ctx: BotContext): Promise<void> {
   const userId = ctx.session.userId!;
@@ -79,29 +82,36 @@ export async function handleDirectionToggle(ctx: BotContext, direction: string):
   await ctx.editMessageReplyMarkup({ reply_markup: directionsKeyboard(selected) });
 }
 
-export async function handleDirectionsDone(ctx: BotContext): Promise<void> {
+export async function handleDirectionsDone(ctx: BotContext, manual = false): Promise<void> {
   const awaiting = ctx.session.awaiting;
   const draft = ctx.session.onboardingDraft;
   if (!awaiting || awaiting.kind !== "onboarding_directions" || !draft?.goalText || !draft.programLength) {
     await ctx.reply("Что-то пошло не так, начни заново с /start.");
     return;
   }
-  await ctx.reply("Формулирую миссию и этапы пути…");
+  if (awaiting.selected.length === 0) {
+    await ctx.reply("Выбери хотя бы одно направление.", { reply_markup: directionsKeyboard([]) });
+    return;
+  }
+  if (manual) {
+    await askForManualMilestone(ctx, awaiting.selected);
+    return;
+  }
 
-  // Deliberately keep ctx.session.awaiting as "onboarding_directions" until
-  // after draftMission succeeds — if the AI call throws (rate limit,
-  // transient API error, schema mismatch), bot.catch sends a generic error
-  // but the user can still press "Готово" again to retry, instead of losing
-  // their direction selections and being forced back to /start.
+  await ctx.reply("Формулирую миссию и этапы пути…");
   const userId = ctx.session.userId!;
-  const { output, tokensIn, tokensOut, costUsd } = await draftMission(
-    {
-      rawGoalText: draft.goalText,
-      programLength: draft.programLength,
-      directions: awaiting.selected,
-    },
-    userId
-  );
+  let proposed: Awaited<ReturnType<typeof draftMission>>;
+  try {
+    proposed = await draftMission(
+      { rawGoalText: draft.goalText, programLength: draft.programLength, directions: awaiting.selected },
+      userId
+    );
+  } catch (err) {
+    log.warn({ errorType: (err as Error).name, userId }, "AI strategist unavailable");
+    await askForManualMilestone(ctx, awaiting.selected, "AI-стратег сейчас недоступен. ");
+    return;
+  }
+  const { output, tokensIn, tokensOut, costUsd } = proposed;
   await logAiCall({
     userId,
     role: "strategist",
@@ -112,17 +122,51 @@ export async function handleDirectionsDone(ctx: BotContext): Promise<void> {
     costUsd,
   });
 
-  ctx.session.awaiting = undefined;
-  ctx.session.onboardingDraft = {
-    ...draft,
-  };
-  ctx.session.missionDraft = { ...output, directions: awaiting.selected };
+  await previewMission(ctx, { ...output, directions: awaiting.selected });
+}
 
-  const milestonesText = output.milestones
+async function askForManualMilestone(ctx: BotContext, directions: string[], prefix = ""): Promise<void> {
+  ctx.session.awaiting = { kind: "onboarding_milestone_title", directions };
+  await ctx.reply(`${prefix}Цель уже сформулирована. Напиши первый этап — какого результата хочешь достичь?`);
+}
+
+export async function handleManualMilestoneText(ctx: BotContext, text: string): Promise<void> {
+  const awaiting = ctx.session.awaiting;
+  const onboarding = ctx.session.onboardingDraft;
+  if (!onboarding?.goalText || !onboarding.programLength) return;
+  if (awaiting?.kind === "onboarding_milestone_title") {
+    const title = text.trim();
+    const error = validateTextLength("taskTitle", title);
+    if (error) {
+      await ctx.reply(error);
+      return;
+    }
+    ctx.session.awaiting = { kind: "onboarding_milestone_day", title, directions: awaiting.directions };
+    await ctx.reply(`К какому дню пути завершишь этот этап? Введи число от 1 до ${onboarding.programLength}.`);
+    return;
+  }
+  if (awaiting?.kind !== "onboarding_milestone_day") return;
+  const targetDay = Number(text.trim());
+  if (!Number.isInteger(targetDay) || targetDay < 1 || targetDay > onboarding.programLength) {
+    await ctx.reply(`Введи целое число от 1 до ${onboarding.programLength}.`);
+    return;
+  }
+  await previewMission(ctx, {
+    title: onboarding.goalText,
+    description: "",
+    directions: awaiting.directions,
+    milestones: [{ title: awaiting.title, target_day: targetDay }],
+  });
+}
+
+async function previewMission(ctx: BotContext, draft: NonNullable<SessionData["missionDraft"]>): Promise<void> {
+  ctx.session.awaiting = undefined;
+  ctx.session.missionDraft = draft;
+  const milestonesText = draft.milestones
     .map((m: { title: string; target_day: number }) => `  • день ${m.target_day}: ${m.title}`)
     .join("\n");
   await ctx.reply(
-    `Миссия: ${output.title}\n${output.description}\n\nЭтапы:\n${milestonesText}`,
+    `Миссия: ${draft.title}${draft.description ? `\n${draft.description}` : ""}\n\nЭтапы:\n${milestonesText}`,
     { reply_markup: missionDraftKeyboard() }
   );
 }

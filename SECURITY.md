@@ -33,7 +33,8 @@ The following areas require a plan and explicit confirmation before changes:
 ## Autonomous Workflow Limits
 The following areas must stay human-approved even if automation tooling is available:
 - Authentication
-- Postgres RLS and access control
+- Billing and payment flows
+- PostgreSQL RLS and access control
 - Database migrations
 - Production deploys
 - Data deletion

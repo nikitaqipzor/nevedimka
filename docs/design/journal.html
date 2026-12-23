@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Невидимка · Дневник</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#171b2d;--blue:#2147c2;--paper:#faf9f3;--line:#d4d6d3;--muted:#626775}
+body{margin:auto;max-width:440px;color:var(--ink);background:var(--paper);font:15px "Segoe UI",Arial,sans-serif}
+main{padding:20px 23px 90px}
+header,.row,nav,section,label{display:flex;align-items:center;justify-content:space-between}
+header{font:italic bold 20px Georgia;color:var(--blue)}
+small,time{font:12px "Segoe UI",Arial,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0;font-weight:400}
+h1,h2,h3{font-family:Georgia,serif;letter-spacing:-1px}
+h1{font-size:42px;margin:16px 0 12px;line-height:1.1}
+.row{align-items:baseline}
+.week{border-block:1px solid var(--line);padding:11px 0 12px}
+.week span{display:grid;place-items:center;gap:5px;width:35px;font-size:11px;color:var(--muted)}
+.week b{font:18px Georgia;color:var(--ink)}
+.week .today,.today b{color:var(--blue);font-weight:bold;position:relative}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.today svg{position:absolute;top:13px;width:44px}
+article{position:relative;padding:27px 0 24px}
+article small{color:var(--blue);font-weight:600;text-transform:uppercase;letter-spacing:1.6px;font-size:11px}
+h2{font-size:36px;line-height:1.1;margin:10px 0 17px;letter-spacing:-1.6px}
+.sketch{position:absolute;width:29%;right:0;top:32px;color:var(--blue);transform:rotate(8deg)}
+button{cursor:pointer;border:0;font:600 15px "Segoe UI",Arial;background:var(--blue);color:white;padding:14px 19px;display:flex;justify-content:space-between;align-items:center;width:100%;border-radius:9px}
+button span{font-weight:400;font-variant-numeric:tabular-nums}
+h3{font-size:26px}
+section{margin:0 0 10px}
+label{border-top:1px solid var(--line);min-height:61px;cursor:pointer;gap:12px}
+label span{flex:1;font-weight:500}
+label small{display:block;margin-top:2px}
+input{appearance:none;border:1px solid var(--muted);width:21px;height:21px;margin:0;border-radius:50%;position:relative;cursor:pointer}
+input:checked{border-color:var(--blue)}
+input:checked:after{content:"";position:absolute;left:4px;bottom:5px;width:18px;height:8px;border:solid var(--blue);border-width:0 0 2px 2px;transform:rotate(-50deg)}
+label:has(:checked) span{color:var(--muted);text-decoration:line-through}
+nav{position:fixed;bottom:0;width:100%;max-width:440px;padding:13px 17px 18px;border-top:1px solid var(--line);background:var(--paper);color:var(--muted);font-size:11px}
+nav span{display:grid;justify-items:center;gap:5px}
+nav svg{width:23px;height:23px}
+nav span:first-child{color:var(--blue);font-weight:600}
+@media(max-width:365px){h2{font-size:30px}main{padding-inline:16px}}
+</style>
+<main>
+<header>Невидимка<small>День 24 из 180</small></header>
+<div class="row"><h1>Сегодня</h1><small>13 декабря, вс</small></div>
+<div class="row week">
+<span>Пн<b>7</b></span><span>Вт<b>8</b></span><span>Ср<b>9</b></span><span>Чт<b>10</b></span><span>Пт<b>11</b></span><span>Сб<b>12</b></span>
+<span class="today">Вс<b>13</b><svg viewBox="0 0 48 33"><path d="M38 5C18-3-4 11 4 24S49 31 44 12C41 2 21 1 12 8"/></svg></span>
+</div>
+<article>
+<small>Главная задача</small>
+<h2>Собрать<br>первый ролик</h2>
+<svg class="sketch" viewBox="0 0 108 104" stroke-width="2.2" aria-hidden="true">
+<path d="M10 43L92 33 98 88 16 99Z M11 44L5 31 78 2 84 15Z M13 57L93 47 M18 97L96 87 M4 31L78 1 M10 42L92 34"/>
+<path d="M18 26L29 36 38 32 27 23Z M42 16L52 27 63 23 53 12Z M66 7L76 18 83 15 78 2Z M21 43L15 56 27 55 34 41Z M45 40L38 53 50 51 57 38Z M69 37L62 50 74 49 81 35Z" fill="currentColor"/>
+<path d="M47 62L50 84 69 70Z" fill="currentColor"/><path d="M90 21L101 12 M96 27L106 24 M3 61L0 52"/>
+</svg>
+<button id="timer"><strong>▷　Начать фокус</strong><span>25 мин</span></button>
+</article>
+<section><h3>План дня</h3><small id="progress" aria-live="polite"></small></section>
+<label><time>09:00</time><span>Отобрать кадры</span><input type="checkbox" checked></label>
+<label><time>10:30</time><span>Собрать первый ролик<small>Фокус · 25 мин</small></span><input type="checkbox"></label>
+<label><time>14:00</time><span>Как избежать дублей<small>Урок 2 · 8 мин</small></span><input type="checkbox"></label>
+<label><time>19:00</time><span>Подготовить публикацию<small>Студия · 3 площадки</small></span><input type="checkbox"></label>
+</main>
+<nav aria-label="Разделы макета">
+<span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5l2 2 4-4"/></svg>Сегодня</span>
+<span><svg viewBox="0 0 24 24"><path d="M7 19h10a3.5 3.5 0 0 0 0-7H7a3.5 3.5 0 0 1 0-7h10"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></svg>Путь</span>
+<span><svg viewBox="0 0 24 24"><path d="M3 19l1-5a9 8 0 1 1 5 5zM8 10h8m-8 4h4"/></svg>Наставник</span>
+<span><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 8l6 4-6 4Z"/></svg>Студия</span>
+<span><svg viewBox="0 0 24 24" stroke-width="3"><path d="M5 12h.1M12 12h.1M19 12h.1"/></svg>Ещё</span>
+</nav>
+<script>
+const progress=document.querySelector('#progress'),timer=document.querySelector('#timer');
+function update(){progress.textContent='Готово '+document.querySelectorAll('input:checked').length+' из 4'}
+document.onchange=update;update();
+let seconds=1500,until=0;
+function tick(){
+ if(until)seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+ timer.lastElementChild.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ if(!seconds){until=0;seconds=1500;timer.firstElementChild.textContent='Начать заново'}
+}
+timer.onclick=()=>{until=until?0:Date.now()+seconds*1000;timer.firstElementChild.textContent=until?'Ⅱ　Пауза':'▷　Продолжить';tick()};
+setInterval(()=>{if(until)tick()},250)
+</script>
+</html>

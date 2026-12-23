@@ -1,0 +1,56 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Невидимка · Уголёк</title>
+<style>
+*{box-sizing:border-box}body{background:#121021;color:#fff5de;margin:0;font:16px 'Segoe UI',sans-serif}main{max-width:780px;margin:auto;padding:24px 18px}header,.row,button{display:flex;align-items:center;justify-content:space-between;gap:8px}header{font:bold 17px monospace;margin-bottom:22px}small{color:#c4bbdf;font:14px 'Segoe UI'}canvas{width:100%;image-rendering:pixelated;display:block;border:4px solid #413560}h1{font-size:clamp(23px,5vw,32px);margin:16px 0 4px}strong{color:#ffe38f;white-space:nowrap}p{color:#d6cee7;margin:6px 0 14px;line-height:1.5}input{width:100%;accent-color:#93efca;cursor:pointer;height:26px;margin:4px 0}button{font:inherit;color:inherit;border:1px solid #524572;background:#292441;min-height:44px;padding:9px 13px;cursor:pointer;border-radius:6px}button[aria-pressed=true]{color:#112a2a;background:#93efca}section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}section button{text-align:left;min-height:62px}section b{font-size:14px;color:#ffe38f}section [aria-pressed=true] b{color:#143736}nav button{font: bold 14px monospace;flex:1;justify-content:center;padding:5px}#msg{font-size:15px;color:#93efca}footer{border-top:1px solid #39314f;padding-top:14px}button:focus-visible{outline:3px solid #ffe38f}@media(max-width:550px){section{grid-template-columns:1fr;gap:7px}section button{min-height:48px}main{padding:16px 12px}header{font-size:14px}small{font-size:12px}nav{gap:4px!important}}
+</style><main><header><span>✦ НЕВИДИМКА</span><small>Демо · Спутник</small></header>
+<canvas width=160 height=86 aria-label="Пиксельный кот Уголёк в комнате с видом на город"></canvas>
+<div class=row><h1>Уголёк</h1><strong id=day></strong></div><p id=next></p>
+<input type=range id=progress min=1 max=180 value=30 aria-label="День пути"><nav class=row></nav>
+<div class=row style="margin-top:22px"><b>Дела и награды</b><small id=count></small></div>
+<section></section><p role=status id=msg>Отметь дело, чтобы обустроить комнату.</p>
+<footer><small>Передвигай ползунок, чтобы увидеть будущие этапы. Пример сбросится при перезагрузке.</small></footer></main>
+<script>
+function city(c){
+const g=c.getContext('2d'),rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+let seed=13;const rnd=n=>Math.floor((seed=seed*16807%2147483647)/2147483647*n);
+['#4b4496','#6551aa','#8657b2','#a662b1','#d776ab','#fa9199','#ffb58b','#ffcf88'].forEach((s,i)=>rect(0,6*i,132,6,s));
+for(let y=-12;y<=12;y++){let w=Math.round(Math.sqrt(144-y*y));rect(94-w,27+y,w*2,1,y>4?'#ffe495':'#fff2a8')}
+for(let i=0;i<34;i++){let x=rnd(132),y=rnd(18);rect(x,y,1,1,'#ffd8d6');if(i%9===0){rect(x-1,y,3,1,'#fff5e2');rect(x,y-1,1,3,'#fff5e2')}}
+for(let [x,y] of [[7,19],[55,10],[104,16],[33,26]]){rect(x,y,21,1,'#ffb1b8');rect(x+3,y-2,12,2,'#ffb1b8');rect(x+6,y-3,5,1,'#ffb1b8')}
+for(let l=0;l<3;l++)for(let x=-2;x<132;){let w=5+rnd(10),y=29+l*10+rnd(12)-(x<40?rnd(10):0),b=['#965799','#533e85','#30285d'][l];rect(x,y,w,66-y,b);rect(x+1,y-2,3,2,b);if(rnd(3)===0)rect(x+2,y-7,1,7,b);for(let a=x+1;a<x+w-1;a+=3)for(let j=y+2;j<60;j+=4)if(rnd(3)===0)rect(a,j,1,2,rnd(2)?'#ffb973':'#ec869b');x+=w+1}
+rect(0,59,132,7,'#191633');rect(0,58,132,1,'#ff9a89');rect(0,56,51,2,'#332559');rect(0,55,51,1,'#ffb076');
+const cat=['X       X','XX     XX','XXXXXXXXX','XXXXXXXXX','XXYXXXYXX','XXXXXXXXX',' RRRRRRR ','  XXXXX  ',' XXXXXXX  X',' XXXXXXX  X','XXXXXXXXXXX','XXXXXXXXXX'];cat.forEach((s,y)=>[...s].forEach((v,x)=>{if(v!=' ')rect(x+32,43+y,1,1,{X:'#191633',R:'#ff6048',Y:'#ffe28a'}[v])}));
+}
+
+const q=s=>document.querySelector(s),cv=q('canvas'),ctx=cv.getContext('2d'),sky=document.createElement('canvas');sky.width=132;sky.height=66;city(sky);
+const days=[1,7,30,60,100,180],names=['Котёнок','Исследователь','Путник','Следопыт','Хранитель','Легенда'],gifts=['красный шарф','дорожная сумка','очки','звёздный плащ','золотая корона'],tasks=[['Завершить фокус','Лампа'],['Пройти урок','Книги'],['Записать итог','Растение'],['Подготовить пост','Камера']],done=[false,false,false,false];
+const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)},ink='#18132c',gold='#ffd67e',wood='#a35d66',pink='#ff8b82';
+function draw(){
+const day=+q('input').value,k=days.filter(d=>d<=day).length-1;
+q('#day').textContent='День '+day+' / 180';q('h1').textContent='Уголёк · '+names[k];q('#next').textContent=k===5?'Путь пройден. Корона твоя!':'На '+days[k+1]+'-й день откроется '+gifts[k]+'.';
+document.querySelectorAll('nav button').forEach((b,i)=>b.ariaPressed=i===k);
+q('#count').textContent=done.filter(Boolean).length+' из 4';
+r(0,0,160,86,'#443366');for(let x=0;x<160;x+=8)r(x,0,1,68,'#392c58');
+r(0,67,160,19,'#673e54');for(let y=68;y<86;y+=5){r(0,y,160,1,ink);for(let x=y%3*12;x<160;x+=32)r(x,y,1,5,ink)}
+r(31,3,98,59,ink);ctx.drawImage(sky,36,0,94,54,33,5,94,54);r(78,4,3,55,ink);r(32,16,96,2,ink);r(28,59,104,3,wood);r(28,59,104,1,pink);
+for(let i=0;i<2;i++)for(let j=0;j<54;j++){let w=Math.floor(15-j/5);r(i?131-w:29,3+j,w,1,'#6a375e');r(i?131-w:28+w,3+j,2,1,'#bc5874')}
+r(25,1,110,2,gold);r(3,48,29,3,wood);r(4,51,27,1,ink);
+r(120,56,37,15,'#73415a');r(118,54,40,3,wood);r(118,54,40,1,pink);for(let i=0;i<2;i++){r(122,58+i*6,33,5,ink);r(123,58+i*6,31,4,'#975761');r(136,59+i*6,5,1,gold)}
+r(48,72,65,9,'#af516e');r(44,74,73,5,'#af516e');r(50,73,61,1,gold);r(50,79,61,1,gold);
+if(done[0]){r(145,38,2,16,gold);r(141,52,10,2,gold);for(let j=0;j<9;j++)r(141-(j>>1),34+j,10+(j>>1)*2,1,j<7?gold:pink);r(143,43,6,2,'#fff7bb')}
+if(done[1])for(let i=0;i<5;i++){let h=8+i%3*3;r(6+i*4,48-h,3,h,[pink,gold,'#73d4ae'][i%3]);r(6+i*4,50-h,3,1,ink)}
+if(done[2]){r(12,61,10,10,wood);r(10,60,14,3,pink);for(let i=0;i<5;i++){r(16,54,2,6,'#4dbe91');r(7+i*4,54+i%2*2,5,4,i%2?'#9ce7a2':'#47b79a')}}
+if(done[3]){r(123,46,14,8,ink);r(126,44,6,2,ink);r(127,47,6,6,'#8789bf');r(128,48,4,4,'#302a52');r(134,47,2,1,gold)}
+if(k>=4){for(let j=0;j<14;j++)r(68-j,61+j,24+2*j,1,'#694eca');for(let x of [60,65,94,99])r(x,73-x%3,2,2,gold)}
+const sprite=['X       X','XX     XX','XXXXXXXXX','XXXXXXXXX','XXYXXXYXX','XXXXXXXXX',' RRRRRRR ','  XXXXX  ',' XXXXXXX  X',' XXXXXXX  X','XXXXXXXXXXX','XXXXXXXXXX'];
+const s=k<2?2:3,x=80-4*s,y=76-12*s;
+sprite.forEach((line,j)=>[...line].forEach((v,i)=>{if(v!=' ')r(x+i*s,y+j*s,s,s,v==='Y'?gold:v==='R'&&k?'#ff534c':ink)}));
+if(k){r(x-3,y+6*s,7,2*s,'#ff534c');r(x-4,y+8*s-1,8,1,gold)}
+if(k>=2){for(let j=0;j<9;j++)r(76+j,61+j,3,1,wood);r(85,67,8,7,'#db8158');r(85,69,8,1,ink);r(88,69,2,2,gold)}
+if(k>=3){for(let a of [71,83]){ctx.strokeStyle='#99e9da';ctx.strokeRect(a+.5,49.5,9,8)}r(80,52,4,1,'#99e9da')}
+if(k===5){r(72,37,19,5,gold);for(let a of [72,80,88])r(a,33,3,6,gold);r(80,38,3,3,'#e14f56')}
+cv.ariaLabel='Уголёк · '+names[k]+'. Предметы в комнате — '+tasks.filter((t,i)=>done[i]).map(t=>t[1]).join(', ')
+}
+days.forEach(d=>{let b=document.createElement('button');b.textContent=d;b.onclick=()=>{q('input').value=d;draw()};q('nav').append(b)});
+tasks.forEach(([name,gift],i)=>{let b=document.createElement('button');b.innerHTML=name+'<b>'+gift+'</b>';b.ariaPressed=false;b.onclick=()=>{done[i]=!done[i];b.ariaPressed=done[i];q('#msg').textContent=done[i]?gift+' теперь в комнате.':'Отметка снята. Это демонстрация наград.';draw()};q('section').append(b)});
+q('input').oninput=draw;draw()
+</script></html>

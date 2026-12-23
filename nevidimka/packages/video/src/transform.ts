@@ -147,7 +147,9 @@ export async function normalizeAudio(inputPath: string, outputPath: string): Pro
       "-i",
       inputPath,
       "-af",
-      "afftdn=nf=-25,loudnorm=I=-16:TP=-1.5:LRA=11",
+      // A silent short track can produce NaN after loudnorm, which AAC rejects.
+      "afftdn=nf=-25,loudnorm=I=-16:TP=-1.5:LRA=11,aeval=if(isnan(val(ch))\\,0\\,val(ch)):c=same",
+      "-ar", "48000",
       "-c:v",
       "copy",
       outputPath,
@@ -173,7 +175,10 @@ export async function generateCover(
   outputPath: string,
   atSeconds: number
 ): Promise<void> {
-  await runFfmpegToFile(["-ss", String(atSeconds), "-i", inputPath, "-vframes", "1", outputPath], outputPath);
+  await runFfmpegToFile([
+    "-abort_on", "empty_output", "-ss", String(atSeconds), "-i", inputPath,
+    "-vf", "scale=out_range=full", "-color_range", "pc", "-vframes", "1", outputPath,
+  ], outputPath);
 }
 
 export interface RenderOptions {

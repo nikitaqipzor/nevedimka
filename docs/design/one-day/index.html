@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Один день · Невидимка</title>
+<link rel="stylesheet" href="day.css">
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Невидимка</div>
+  <div class="caption">Один день</div>
+  <nav aria-label="Этап дня"><button data-id="0">Сегодня</button><button data-id="1">Фокус</button><button data-id="2">Итог</button></nav>
+  <button id="reset" aria-label="Сбросить пример"><i data-icon="RotateCcw"></i><span>Сначала</span></button>
+</header>
+<main>
+ <section class="morning" aria-label="Сегодня">
+  <div class="cover">
+   <canvas aria-hidden="true"></canvas>
+   <div class="stamp"><i data-icon="Sunrise"></i><span id="date">Вторник, 22 декабря</span></div>
+   <h1>Сегодня</h1>
+  </div>
+  <div class="body">
+   <div class="line"><div class="tag"><span class="dot"></span><span id="primaryLabel">Главное дело</span></div><button class="edit" id="edit" aria-label="Изменить задачу"><i data-icon="PenLine"></i></button></div>
+   <button class="task" id="task"></button>
+   <button id="start" class="primary"><i data-icon="Play"></i><span>Начать фокус</span></button>
+   <div class="line below"><h3>Ещё на сегодня</h3><button class="edit" id="add" aria-label="Добавить задачу"><i data-icon="Plus"></i></button></div>
+   <div id="list"></div>
+   <button class="end" id="skip"><i data-icon="Sunset"></i>Подвести итог<span></span><i data-icon="ArrowRight"></i></button>
+  </div>
+ </section>
+ <section class="focus" aria-label="Фокус">
+  <canvas aria-hidden="true"></canvas>
+  <div class="line bar"><button id="back" aria-label="Свернуть фокус"><i data-icon="ChevronDown"></i></button><div class="tag"><span class="dot"></span><span id="status">Фокус</span></div><span></span></div>
+  <h2 id="working"></h2>
+  <div class="clock" id="time">00:00</div>
+  <div class="scale" aria-hidden="true"></div>
+  <div class="controls">
+   <button id="pause" class="primary"><i data-icon="Play"></i><span>Начать</span></button>
+   <button id="stop"><i data-icon="Check"></i>Завершить фокус</button>
+  </div>
+ </section>
+ <section class="evening" aria-label="Итог">
+  <div class="cover">
+   <canvas aria-hidden="true"></canvas>
+   <div class="stamp"><i data-icon="Moon"></i><span id="evenDate">Вторник, 22 декабря</span></div>
+   <h1>Итог дня</h1>
+  </div>
+  <form class="body" id="report">
+   <div class="line"><div class="tag">Выполнение</div><output id="pct" for="percent">75%</output></div>
+   <strong id="resultTitle"></strong>
+   <input type="range" min="0" max="100" step="5" value="75" id="percent" aria-label="Процент выполнения">
+   <label>Что получилось?<textarea rows="2" id="result" required maxlength="280" placeholder="Написать пару слов"></textarea></label>
+   <label>Первый шаг завтра<input id="tomorrow" maxlength="96" placeholder="Необязательно"></label>
+   <button class="primary" type="submit"><i data-icon="Check"></i>Сохранить итог</button>
+  </form>
+  <div class="body" id="saved" hidden>
+   <div class="tag"><i data-icon="CircleCheck"></i>Итог сохранён в макете</div>
+   <h2 id="savedTitle"></h2><p id="savedText"></p>
+   <h3>Завтра</h3><p id="nextText"></p>
+   <button id="next" class="primary">Открыть следующее утро<i data-icon="ArrowRight"></i></button>
+   <button id="revise">Изменить итог</button>
+  </div>
+ </section>
+</main>
+<footer>Интерактивный макет · Попробуйте изменить главное дело и пройти день. Данные живут до перезагрузки.</footer>
+<dialog>
+<form id="editor"><div class="line"><h3 id="heading">Главное дело</h3><button type="button" aria-label="Закрыть" id="cancel"><i data-icon="X"></i></button></div>
+<textarea id="name" required maxlength="96" aria-labelledby="heading" placeholder="Что хотите сделать?"></textarea>
+<button type="submit" class="primary">Сохранить</button></form>
+</dialog>
+<script src="../week/icons.js"></script>
+<script src="landscape.js"></script>
+<script src="day.js"></script>
+</body></html>

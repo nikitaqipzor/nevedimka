@@ -1,0 +1,172 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Спутники · Невидимка</title>
+<style>
+*{box-sizing:border-box}body{background:#12111e;color:#fff8ef;font:16px Arial;margin:0}main{max-width:1330px;margin:auto;padding:4vw 3vw}header,section,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small,label{font:bold 12px monospace;letter-spacing:1px;color:#bcb5d4}h1{font-size:clamp(30px,4vw,56px);letter-spacing:-.05em;margin:10px 0}p{color:#c4bed7;margin:6px 0 20px;line-height:1.45}button{font:inherit;color:inherit;cursor:pointer;background:#252336;border:1px solid #403c54;border-radius:12px;padding:10px 16px}button:hover{border-color:white}button[aria-pressed=true]{background:#ffda8c;color:#191322}article{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:24px 0}.card{text-align:left;padding:0;overflow:hidden;background:#211f31;display:flex;flex-direction:column}.card[aria-pressed=true]{box-shadow:0 0 0 2px var(--c);color:white;background:#29263c}.card div{padding:16px;width:100%}strong{font-size:23px}b{color:var(--c);float:right}em{display:block;color:var(--c);font: bold 14px Arial;margin:8px 0}span{font-size:14px;color:#cdc8df;line-height:1.4}canvas{width:100%;image-rendering:pixelated}section,footer{background:#1e1c2d;padding:20px;border-radius:16px}input{width:100%;accent-color:#ffda8c;cursor:pointer}nav{width:100%}nav button{flex:1}output{font:bold 23px monospace;color:#ffda8c}footer{margin-top:16px}footer p{margin:6px 0;font-size:14px}button:disabled{opacity:.5}#focus{grid-template-columns:minmax(0,600px);justify-content:center}
+@media(max-width:850px){article{grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.card div{padding:10px}strong{font-size:18px}span,em{font-size:12px}button{padding:8px 10px;font-size:14px}nav{gap:4px}section,footer{padding:12px}main{padding:18px 12px}p{font-size:14px;margin-bottom:10px}output{font-size:19px}}
+</style>
+<main><small>НЕВИДИМКА · II　 /　 СПУТНИКИ</small><header><h1>Кто пойдёт с тобой?</h1><button id=mode></button></header>
+<p>Выбери героя и пролистай его историю. Пропущенные дни ничего не отнимают.</p>
+<article></article>
+<section><output></output><span id=next></span><div><button id=prev aria-label="Назад">−</button> <button id=play>▶ По дням</button> <button id=plus aria-label="Вперёд">+</button></div>
+<input type=range min=1 max=180 value=1 aria-label="День"><nav></nav>
+<span>Каждый день добавляет огонёк на дорожку. Большие перемены отмечены выше.</span></section>
+<footer><div><label>НАГРАДЫ ЗА ДЕЙСТВИЯ · СИМУЛЯЦИЯ</label><p>Отметь действие, чтобы добавить предмет всем героям. День останется прежним.</p></div><div id=gifts></div></footer></main>
+<script>
+function city(c){
+const g=c.getContext('2d'),rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+let seed=13;const rnd=n=>Math.floor((seed=seed*16807%2147483647)/2147483647*n);
+['#4b4496','#6551aa','#8657b2','#a662b1','#d776ab','#fa9199','#ffb58b','#ffcf88'].forEach((s,i)=>rect(0,6*i,132,6,s));
+for(let y=-12;y<=12;y++){let w=Math.round(Math.sqrt(144-y*y));rect(94-w,27+y,w*2,1,y>4?'#ffe495':'#fff2a8')}
+for(let i=0;i<34;i++){let x=rnd(132),y=rnd(18);rect(x,y,1,1,'#ffd8d6');if(i%9===0){rect(x-1,y,3,1,'#fff5e2');rect(x,y-1,1,3,'#fff5e2')}}
+for(let [x,y] of [[7,19],[55,10],[104,16],[33,26]]){rect(x,y,21,1,'#ffb1b8');rect(x+3,y-2,12,2,'#ffb1b8');rect(x+6,y-3,5,1,'#ffb1b8')}
+for(let l=0;l<3;l++)for(let x=-2;x<132;){let w=5+rnd(10),y=29+l*10+rnd(12)-(x<40?rnd(10):0),b=['#965799','#533e85','#30285d'][l];rect(x,y,w,66-y,b);rect(x+1,y-2,3,2,b);if(rnd(3)===0)rect(x+2,y-7,1,7,b);for(let a=x+1;a<x+w-1;a+=3)for(let j=y+2;j<60;j+=4)if(rnd(3)===0)rect(a,j,1,2,rnd(2)?'#ffb973':'#ec869b');x+=w+1}
+rect(0,59,132,7,'#191633');rect(0,58,132,1,'#ff9a89');rect(0,56,51,2,'#332559');rect(0,55,51,1,'#ffb076');
+}
+const $=s=>document.querySelector(s),range=$('input'),days=[1,7,30,60,100,180],ink='#19152f',gold='#ffda78'
+const heroes=[
+['Уголёк','#ff967e','Котёнок|Красный шарф|Почтальон|Следопыт|Страж крыш|Король заката','Ловит искры|Греет нос в шарфе|Разносит письма|Ищет следы на крышах|Зажигает фонари|Созывает ночной совет',
+'K.......K/KP.....PK/KKKKKKKKK/KDDKKKDDK/KKKKKKKKK/KYYKKKYYK/KYYKKKYYK/KKKKPKKKK/.KKKKKKK./..KKKKK../.KKKDKKK./.KKDDDKK./.KKDDDKK./.KKKKKKK./.DDK.KDD.'],
+['Тая','#ffc766','Стажёрка|Путешественница|Картограф|Штурман|Капитан|Первооткрыватель','Изучает горизонт|Собирает рюкзак|Рисует карту|Сверяет компас|Поднимает паруса|Прокладывает путь к звёздам',
+'...BBBBB../..BOOOOOB./.BOOOOOOOB/.BOOBBOOOB/.BBSSSSBBB/.BSKSSSKSB/.BSKSSSKSB/.BSPSSSPSB/.BBSSSSSBB/.B.AAAAA.B/B.AWWWWWA.B/B.AAWYWAA.B/..SAWW WAS./...DDDDD.../...DD.DD.../...BB.BB...'.replace(" ","W")],
+['Бип','#68e5ff','Модуль 01|Радиолюбитель|Механик|Пилот|Инженер|Орбитальная станция','Проверяет сигнал|Ловит радиоволны|Чинит микросхемы|Запускает турбины|Управляет дронами|Выводит спутник на орбиту',
+'..WWWWWWWWW../.WCCCCCCCCCW./WCKKKKKKKKKCW/WKKKAAKKAAKKW/WKKKAAKKAAKKW/WKKKKKKKKKKKW/.CCCCCCCCCCC./....DDDDD..../.WW.CWWWC.WW./.CC.WAAAW.CC./.DD.CWWWC.DD./....DDDDD..../....CC.CC....'],
+['Луми','#aef098','Семечко|Росток|Лесной дух|Крылатый дух|Хранитель рощи|Древо снов','Парит над мхом|Тянется к свету|Будит цветы|Разносит пыльцу|Выращивает рощу|Зажигает созвездия',
+'....AAA..../..AAWWAAA../.AAWWWWAAA./.AWWWWWWWA./AWWKWWWKWWA/AWWKWWWKWWA/AWPWWWWW PWA/.AWWWWWWWA./..AAAAAAA../...GAAAG.../....GAG..../.....G.....'.replace(" ","")]]
+const skies=heroes.map((h,i)=>{let c=document.createElement('canvas');c.width=132;c.height=66;city(c);return c})
+let fav=0,solo=false,timer,items=[false,false],frame=0
+try{fav=Number(localStorage.nevHero)||0}catch{}
+function draw(c,i,d,k){
+let g=c.getContext('2d'),a=heroes[i][1],r=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)},star=(x,y,col)=>{r(x-1,y,3,1,col);r(x,y-1,1,3,col)}
+g.setTransform(3,0,0,3,0,0);g.imageSmoothingEnabled=false;g.filter='hue-rotate('+[0,35,-85,125][i]+'deg)';g.drawImage(skies[i],-14,0);g.filter='none'
+r(0,60,104,26,ink);for(let y=61;y<77;y+=4){r(0,y,104,3,['#764059','#875449','#354366','#375458'][i]);for(let x=y%9;x<104;x+=17)r(x,y,1,3,ink)}
+for(let j=0;j<180;j++)r(7+j%90,79+Math.floor(j/90)*3,1,2,j<d?a:'#413952')
+for(let j=0;j<k+1;j++){
+let x=6+Math.floor(j/2)*8+(j%2?68:0),y=58-((j*7+d)%11)
+if(i===0){r(x,y,1,61-y,ink);r(x-2,y-5,5,6,ink);r(x-1,y-4,3,4,gold)}
+if(i===1){r(x,y-6,1,66-y,ink);for(let l=0;l<6;l++)r(x+1,y-6+l,7-l,1,j%2?a:'#ff785a')}
+if(i===2){r(x-2,y,5,61-y,ink);for(let l=y+2;l<60;l+=3)r(x-1,l,3,1,a)}
+if(i===3){r(x,y,2,62-y,'#368176');r(x-3,y+4,4,2,a);r(x-3,y-2,8,4,'#ff90bd');r(x-1,y-4,4,8,'#ffa4c7');star(x,y,gold)}
+}
+for(let j=0;j<4+k;j++)star((d*7+j*31)%100+2,5+(d+j*13)%36,j%2?a:'white')
+g.save()
+g.translate(52,70)
+g.scale(.42+k*.014,.42+k*.014)
+const D='#19152e',W='#fff8dd',Y='#ffbf44',H='#fff295',R='#ed4951',B='#45223c',T='#53f4ff',V='#545486',M='#282440',F='#ffd3a1'
+function shape(p,c,l=2.6,b=D){g.fillStyle=c;g.fill(p);if(l){g.lineWidth=l;g.strokeStyle=b;g.stroke(p)}}
+function p(s,...args){shape(new Path2D(s),...args)}
+function e(x,y,w,h,...args){let z=new Path2D;z.ellipse(x,y,w,h,0,0,7);shape(z,...args)}
+function box(x,y,w,h,r,...args){let z=new Path2D;z.roundRect(x,y,w,h,r);shape(z,...args)}
+function pair(f){for(let side of [-1,1]){g.save();g.scale(side,1);f(side);g.restore()}}
+function gem(x,y,c){e(x,y,7,8,Y,1.8);e(x,y,4,5,c,1);e(x-1,y-2,1.6,1.6,W,0)}
+function eye(x,y,c,h=10){if(frame%57<3&&frame>3){e(x,y,7,1.5,D,0);return}e(x,y,7,h,D,0);e(x,y+1,5,h-2,c,0);e(x,y-1,3,h*.65,D,0);e(x-2,y-4,2.5,2.5,'white',0);e(x+2,y+3,1,1,W,0)}
+e(0,-2,48,6,'#19142caa',0)
+const wave=Math.sin(frame/5+i)
+g.translate(0,i>1?-6+wave*3:0)
+if(i===0){
+g.save();g.rotate(wave*.05)
+p('M16 -4 Q61 2 54 -37 Q52 -52 42 -45 Q36 -41 41 -32 Q47 -17 22 -21Z',M)
+p('M42 -35 Q36 -48 48 -45 L53 -40 L52 -31 L47 -35 L45 -31Z',V,0)
+g.restore()
+if(k>=3)p('M-17 -50 Q-42 -20 -53 -14 L-17 -6 L26 -11 L14 -55Z','#962649',3,Y)
+e(0,-25,26,24,M)
+p('M-14 -37 L0 -10 L14 -37Z',V,0)
+pair(()=>{e(12,-18,8,15,'#363252');e(12,-6,10,6,V);e(15,-7,2,2,'#938db9',0)})
+if(k){p('M-12 -48 Q-39 -48 -48 -33 L-39 -34 L-42 -27 Q-25 -29 -12 -48',R);box(-25,-49,50,13,6,R);box(-20,-47,35,3,1,'#ff9870',0);gem(0,-36,k>=2?T:Y)}
+g.translate(0,wave)
+pair(()=>{p('M9 -89 L33 -109 Q39 -110 37 -71Z',M);p('M19 -87 L32 -102 L34 -78Z','#f58285',0)})
+p('M-34 -82 Q-17 -99 0 -93 L-5 -99 L9 -95 L14 -99 L16 -92 Q41 -87 38 -65 L43 -60 L37 -59 L40 -54 Q28 -41 0 -43 Q-28 -41 -40 -54 L-37 -59 L-43 -60 L-38 -65Z',M)
+p('M-35 -80 Q-23 -94 0 -91 L-9 -83 L-9 -88 L-19 -80 L-18 -85Z',V,0)
+pair(()=>{e(17,-67,12,14,D,0);eye(17,-67,Y,12);e(26,-56,5,2,'#b56579',0);p('M28 -59 L46 -62 L29 -57 M28 -55 L44 -51 L27 -53',W,0);p('M0 -55 Q4 -50 8 -55','transparent',1.6,W)})
+p('M-4 -59 L4 -59 L0 -55Z','#ff9ba1',0)
+if(k>=4)pair(()=>e(17,-67,14,15,'#ffffff0a',1.6,Y))
+if(k===5){p('M-16 -94 L-21 -111 L-9 -105 L0 -118 L9 -105 L21 -111 L16 -94Z',Y);box(-16,-99,32,6,2,H,1);gem(0,-103,R)}
+}
+if(i===1){
+p('M-32 -75 Q-38 -35 -52 -24 Q-38 -14 -24 -27 L-30 -18 L26 -22 Q49 -17 50 -35 Q34 -34 35 -83Z','#9e3840')
+if(k>=3)p('M-19 -48 L-43 -10 L-14 -15 L36 -8 L20 -45Z','#215372',3,Y)
+pair(()=>{box(3,-25,12,21,4,V);box(2,-14,18,13,4,'#763b36');box(4,-12,13,3,1,Y,0);e(22,-32,8,12,'#268d93');e(24,-22,6,7,F)})
+p('M-14 -49 L-21 -19 L21 -19 L14 -49Z','#207581')
+box(-18,-27,36,6,2,B,1);box(-4,-27,8,6,1,Y,1)
+p('M-18 -48 L0 -29 L17 -48Z',W)
+g.translate(0,wave)
+e(0,-73,36,34,'#bd4234')
+e(0,-66,29,24,F)
+pair(()=>{e(29,-63,5,6,F,1);e(20,-57,5,2,'#f99574',0);eye(13,-65,'#35988c',9);p('M7 -74 L14 -77 L21 -74 L14 -75Z',B,0);e(8,-56,1,1,'#bf674c',0)})
+p('M-4 -54 Q0 -49 4 -54','#ee7169',1.4)
+p('M-32 -57 Q-46 -96 -13 -103 Q20 -115 34 -89 L37 -58 Q23 -68 17 -87 Q10 -76 -9 -76 L-3 -83 Q-17 -75 -26 -75Z','#e55b31')
+p('M-32 -80 Q-25 -104 3 -101 L-10 -97 L-5 -96 L-23 -87 L-20 -92Z','#ffab50',0)
+if(k){box(-21,-48,42,9,4,R);gem(0,-43,T)}
+if(k>=2){g.rotate(-.16);box(-49,-101,43,9,3,B);pair(()=>{e(14,-96,12,10,Y);e(14,-96,8,7,'#387b91',1);p('M10 -99 L16 -101 L12 -94 L8 -94Z',T,0)})}
+if(k>=4){p('M-38 -100 Q-44 -118 0 -119 Q46 -118 38 -100 L29 -95 L-29 -95Z',k===5?W:'#274665');box(-36,-101,72,6,2,Y);gem(0,-103,T)}
+if(k>=2){box(16,-40,18,24,3,'#ffe1a1');p('M20 -22 L26 -28 L22 -33 L30 -36','transparent',2,'#a65840')}
+}
+if(i===2){
+pair(()=>{
+if(k>=3){p('M22 -47 L53 -63 L47 -32 L33 -18Z','#3479aa');box(36,-45,9,18,3,T)}
+box(6,-21,13,15,4,V);box(3,-13,20,10,4,W);box(5,-8,16,4,1,'#6597b5',0)
+box(21,-38,12,24,5,V);box(19,-43,17,17,6,W);box(21,-28,14,13,4,'#6195bd');box(24,-25,8,3,1,T,0)
+})
+box(-21,-46,42,30,9,'#80aec7');box(-18,-45,36,23,8,W,0)
+e(0,-32,11,11,D);e(0,-32,8,8,T,0);e(0,-32,5,5,'#2465ab',0);e(0,-32,3,3,W,0)
+g.translate(0,wave)
+box(-2,-108,4,18,2,V);e(0,-108,5,5,k?T:R)
+pair(()=>{box(33,-81,11,23,5,V);box(38,-77,6,14,2,k?Y:T,0)})
+box(-38,-96,76,54,17,'#749fc4');box(-36,-95,72,46,15,W,0)
+box(-31,-86,62,35,12,D);box(-28,-83,56,27,10,'#15314b',0)
+pair(()=>{box(10,-77,8,16,4,T,0);box(11,-75,4,8,2,W,0);box(19,-61,6,2,1,'#5d98ef',0);box(20,-48,6,2,1,D,0)})
+p('M-5 -64 Q0 -58 5 -64','transparent',2,T)
+if(k>=2)box(-12,-95,24,6,2,Y,1)
+if(k>=4)pair(()=>{e(52,-64+wave*4,9,10,W);e(52,-64+wave*4,6,6,D,0);e(52,-64+wave*4,3,3,T,0)})
+if(k===5){e(0,-110,32,6,'transparent',3,T);e(27,-113,5,5,Y)}
+}
+if(i===3){
+pair(()=>{
+g.save();g.rotate(wave*.055)
+if(k>=3){p('M12 -45 Q30 -92 60 -90 Q62 -57 31 -44 Q59 -47 52 -23 Q30 -17 12 -45Z','#89f3d5',2,'#234266');p('M22 -46 L54 -82 L40 -57 L49 -60Z','#4aadad',0);e(43,-33,5,5,H,0)}
+g.restore()
+p('M0 -40 Q28 -31 23 -8 L10 -16 L0 -1Z','#358a87')
+p('M5 -44 Q36 -49 33 -27 Q20 -23 5 -44Z','#a3f393')
+})
+e(0,-30,16,20,'#8be0a0')
+p('M-11 -29 L0 -10 L11 -29Z',W,0)
+gem(0,-33,k>=2?'#ef75bd':T)
+g.translate(0,wave)
+pair(()=>{
+p('M17 -73 Q45 -67 48 -89 Q55 -54 25 -48Z','#59c598')
+p('M25 -61 L45 -78 L37 -61Z',H,0)
+if(k){p('M1 -81 Q-2 -104 27 -105 Q29 -85 1 -81Z','#73d87d');p('M4 -85 L22 -101 L13 -89Z',H,0)}
+if(k>=4)p('M14 -81 L33 -98 L32 -112 L37 -104 L45 -111 L40 -97 L48 -98 L32 -89 L24 -78Z',Y)
+})
+p('M0 -92 Q38 -90 34 -56 Q31 -36 0 -38 Q-31 -36 -34 -56 Q-38 -90 0 -92Z','#38ad95')
+p('M0 -69 Q-24 -89 -29 -63 Q-33 -44 0 -42 Q33 -44 29 -63 Q24 -89 0 -69Z','#fffacb',0)
+pair(()=>{eye(14,-60,'#765ec3',10);e(22,-52,4,2,'#ff9e96',0);e(23,-81,2,2,H,0)})
+p('M-3 -53 L0 -50 L3 -53Z',D,1)
+if(k>=2){for(let j=0;j<5;j++){g.save();g.translate(0,-89);g.rotate(j*1.257);e(0,-7,k===5?7:4,k===5?11:6,'#ff91b6',1.4);g.restore()}gem(0,-89,Y)}
+}
+g.restore()
+if(items[0]){r(9,64,10,7,'#eb6267');r(10,63,8,2,'white');r(11,61,1,2,'white')}
+if(items[1]){r(85,55,2,15,ink);r(81,51,10,7,gold);r(79,57,14,2,'#ff9454')}
+}
+const day=()=>+range.value,stage=()=>days.filter(n=>n<=day()).length-1
+function paint(){document.querySelectorAll('canvas').forEach(c=>draw(c,+c.dataset.i,day(),stage()))}
+function render(){
+let d=day(),k=stage()
+$('output').textContent='День '+d+' / 180'
+$('#next').textContent=k===5?'Путь пройден!':'День '+days[k+1]+' · '+heroes[fav][2].split('|')[k+1]
+$('#mode').textContent=solo?'← Сравнить всех':'Увеличить · '+heroes[fav][0]
+$('article').id=solo?'focus':'all'
+$('article').innerHTML=heroes.map(([name,color,title,act],i)=>solo&&i!==fav?'':`<button class=card style="--c:${color}" aria-pressed=${fav===i} onclick="choose(${i})"><canvas data-i=${i} width=312 height=258></canvas><div><b>${fav===i?'♥':'♡'}</b><strong>${name}</strong><em>${title.split('|')[k]}</em><span>${act.split('|')[k]}</span></div></button>`).join('')
+$('nav').innerHTML=days.map(n=>`<button aria-pressed=${d===n} onclick="go(${n})">${n}</button>`).join('')
+$('#gifts').innerHTML=['Задача → чашка','Пост → лампа'].map((v,i)=>`<button aria-pressed=${items[i]} onclick="items[${i}]=!items[${i}];render()">${v}</button>`).join(' ')
+$('#prev').disabled=d===1;$('#plus').disabled=d===180;paint()
+}
+function choose(i){fav=i;try{localStorage.nevHero=i}catch{}render()}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='▶ По дням'}
+function go(n){stop();range.value=n;render()}
+range.oninput=()=>go(day());$('#prev').onclick=()=>go(day()-1);$('#plus').onclick=()=>go(day()+1)
+$('#mode').onclick=()=>{solo=!solo;render()}
+$('#play').onclick=()=>{if(timer)return stop();if(day()===180)go(1);$('#play').textContent='Ⅱ Пауза';timer=setInterval(()=>{range.value=day()+1;render();if(day()===180)stop()},350)}
+render();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{frame++;paint()},120)
+</script>
+
+
+

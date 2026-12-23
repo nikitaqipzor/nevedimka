@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getActiveMission, getSkillsProgress } from "@nevidimka/db";
 import { requireSession } from "@/lib/session";
+import { isAiConfigured } from "@/lib/aiAvailability";
 
 export async function GET(): Promise<NextResponse> {
   const session = await requireSession();
@@ -21,5 +22,5 @@ export async function GET(): Promise<NextResponse> {
       .map((direction) => ({ direction, totalTasks: 0, doneTasks: 0, completionPercent: 0 })),
   ];
 
-  return NextResponse.json({ skills: withEmpty });
+  return NextResponse.json({ skills: withEmpty, aiConfigured: isAiConfigured() });
 }

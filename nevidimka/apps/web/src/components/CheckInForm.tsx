@@ -43,7 +43,7 @@ export function CheckInForm({
               step={1}
               value={values[key]}
               onChange={(e) => setValues((v) => ({ ...v, [key]: Number(e.target.value) }))}
-              className="w-full accent-[#C9A227]"
+              className="w-full accent-brass"
             />
           </div>
         ))}

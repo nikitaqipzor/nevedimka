@@ -1,0 +1,501 @@
+{
+  "title": "Может, завтра?",
+  "type": "fictional offline technical test",
+  "halfBeatSeconds": 0.292,
+  "baseline": {
+    "file": "Day1-3.mp4",
+    "sha256": "9b8e3d04d83001263b76954fa8ed45e4fc847236a82e9edb1e50165d3435109e",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "duration": "46.720000",
+        "nb_frames": "1168"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "duration": "46.720000",
+        "nb_frames": "2188"
+      }
+    ],
+    "size": 18811940,
+    "lufs": -16.0,
+    "peak": -3.7,
+    "shots": 28,
+    "clips": 13,
+    "overlapSec": 0,
+    "halfBeatMatches20ms": 5,
+    "editMedianMs": 76.0,
+    "maxCutFromWordMs": 18.0,
+    "words": 98,
+    "assMaxRoundingMs": 4.8,
+    "whisperWords": 91,
+    "whisperMedianMs": 33,
+    "whisperP90Ms": 94,
+    "waveform": {
+      "sourceToMixLagMaxMs": 0.0,
+      "correlationMedian": 0.984,
+      "correlationMin": 0.731,
+      "matchedSegments": 98
+    }
+  },
+  "revision": {
+    "file": "Day1-4.mp4",
+    "sha256": "aae763f5e40373b978203c4d196ffc32a4e59d0381d025dcfcaf71f4342b7a2c",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "duration": "46.720000",
+        "nb_frames": "1168"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "duration": "46.720000",
+        "nb_frames": "2188"
+      }
+    ],
+    "size": 18827927,
+    "lufs": -15.1,
+    "peak": -3.7,
+    "shots": 28,
+    "clips": 13,
+    "overlapSec": 0,
+    "halfBeatMatches20ms": 25,
+    "editMedianMs": 8.0,
+    "maxCutFromWordMs": 82.7,
+    "words": 98,
+    "assMaxRoundingMs": 4.9,
+    "whisperWords": 92,
+    "whisperMedianMs": 74,
+    "whisperP90Ms": 190,
+    "waveform": {
+      "sourceToMixLagMaxMs": 0.0,
+      "correlationMedian": 0.989,
+      "correlationMin": 0.735,
+      "matchedSegments": 98
+    }
+  },
+  "sourceOrder": [
+    "44358",
+    "44361",
+    "44353",
+    "44357",
+    "1191",
+    "2168",
+    "1164",
+    "41865",
+    "41859",
+    "100343",
+    "49845",
+    "49878",
+    "4231"
+  ],
+  "annotations": [
+    "feet running pair crossing",
+    "sister running uphill",
+    "pair walking trees trail",
+    "running stream feet stones",
+    "sea palm beach",
+    "sea horizon sunset",
+    "sea waves water",
+    "coffee brew pour",
+    "coffee cup foam",
+    "coffee grind filter",
+    "city dawn memory",
+    "city quiet night",
+    "city rain exit umbrella"
+  ],
+  "timeline": [
+    {
+      "text": "В семь утра я написал сестре:",
+      "intent": [
+        "dawn",
+        "city"
+      ],
+      "source": 10,
+      "inSec": 13.2,
+      "outSec": 15.52,
+      "frames": 58,
+      "focus": 0.5,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "«Может, завтра?»",
+      "intent": [
+        "umbrella"
+      ],
+      "source": 12,
+      "inSec": 2.6,
+      "outSec": 4.08,
+      "frames": 37,
+      "focus": 0.5,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Она прочитала.",
+      "intent": [
+        "rain",
+        "umbrella"
+      ],
+      "source": 12,
+      "inSec": 11.0,
+      "outSec": 12.16,
+      "frames": 29,
+      "focus": 1.0,
+      "zoom": 1.21,
+      "vertical": 0.7
+    },
+    {
+      "text": "И промолчала.",
+      "intent": [
+        "quiet",
+        "night"
+      ],
+      "source": 11,
+      "inSec": 8.6,
+      "outSec": 10.64,
+      "frames": 51,
+      "focus": 0.4853,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Накануне я решил",
+      "intent": [
+        "memory",
+        "dawn"
+      ],
+      "source": 10,
+      "inSec": 18.4,
+      "outSec": 19.4,
+      "frames": 25,
+      "focus": 0.8333,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "изменить свою жизнь",
+      "intent": [
+        "uphill"
+      ],
+      "source": 1,
+      "inSec": 4.6,
+      "outSec": 5.48,
+      "frames": 22,
+      "focus": 0.48,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "за сто восемьдесят дней.",
+      "intent": [
+        "feet",
+        "crossing"
+      ],
+      "source": 0,
+      "inSec": 1.0,
+      "outSec": 2.64,
+      "frames": 41,
+      "focus": 0.69,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "И сам попросил её об одном.",
+      "intent": [
+        "trail",
+        "pair"
+      ],
+      "source": 2,
+      "inSec": 4.0,
+      "outSec": 5.76,
+      "frames": 44,
+      "focus": 0.6,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Если начну искать отговорки,",
+      "intent": [
+        "stream",
+        "stones"
+      ],
+      "source": 3,
+      "inSec": 3.0,
+      "outSec": 4.72,
+      "frames": 43,
+      "focus": 0.6667,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "просто не отвечай.",
+      "intent": [
+        "quiet",
+        "night"
+      ],
+      "source": 11,
+      "inSec": 11.4,
+      "outSec": 13.16,
+      "frames": 44,
+      "focus": 0.4923,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "За окном лило.",
+      "intent": [
+        "umbrella"
+      ],
+      "source": 12,
+      "inSec": 13.2,
+      "outSec": 14.68,
+      "frames": 37,
+      "focus": 0.0,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Я медленно",
+      "intent": [
+        "filter",
+        "grind"
+      ],
+      "source": 9,
+      "inSec": 9.0,
+      "outSec": 9.56,
+      "frames": 14,
+      "focus": 0.5077,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "сварил кофе.",
+      "intent": [
+        "pour",
+        "brew"
+      ],
+      "source": 7,
+      "inSec": 3.2,
+      "outSec": 4.68,
+      "frames": 37,
+      "focus": 0.4913,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Ещё медленнее его выпил.",
+      "intent": [
+        "cup",
+        "foam"
+      ],
+      "source": 8,
+      "inSec": 0.6,
+      "outSec": 2.64,
+      "frames": 51,
+      "focus": 0.5,
+      "zoom": 1.45,
+      "vertical": 0.28
+    },
+    {
+      "text": "На дне кружки отговорок не нашлось.",
+      "intent": [
+        "cup",
+        "foam"
+      ],
+      "source": 8,
+      "inSec": 4.4,
+      "outSec": 6.72,
+      "frames": 58,
+      "focus": 0.8333,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Пришлось выходить.",
+      "intent": [
+        "exit",
+        "umbrella"
+      ],
+      "source": 12,
+      "inSec": 16.0,
+      "outSec": 17.76,
+      "frames": 44,
+      "focus": 0.6667,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Мы пробежали минут пять.",
+      "intent": [
+        "crossing"
+      ],
+      "source": 0,
+      "inSec": 5.53896,
+      "outSec": 7.29896,
+      "frames": 44,
+      "focus": 0.32,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Я уже задыхался,",
+      "intent": [
+        "uphill"
+      ],
+      "source": 1,
+      "inSec": 19.2,
+      "outSec": 20.36,
+      "frames": 29,
+      "focus": 0.57,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "но молчал.",
+      "intent": [
+        "stones",
+        "stream"
+      ],
+      "source": 3,
+      "inSec": 4.8,
+      "outSec": 5.96,
+      "frames": 29,
+      "focus": 1.0,
+      "zoom": 1.17,
+      "vertical": 0.68
+    },
+    {
+      "text": "Тут она остановилась.",
+      "intent": [
+        "sister",
+        "uphill"
+      ],
+      "source": 1,
+      "inSec": 20.4,
+      "outSec": 22.16,
+      "frames": 44,
+      "focus": 0.47,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "«Слушай, давай пешком?»",
+      "intent": [
+        "stream",
+        "stones"
+      ],
+      "source": 3,
+      "inSec": 5.96,
+      "outSec": 8.0,
+      "frames": 51,
+      "focus": 0.1667,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "Я чуть не обнял её от счастья.",
+      "intent": [
+        "trees",
+        "pair"
+      ],
+      "source": 2,
+      "inSec": 10.4,
+      "outSec": 13.04,
+      "frames": 66,
+      "focus": 0.5,
+      "zoom": 1.19,
+      "vertical": 0.55
+    },
+    {
+      "text": "До моря мы шли",
+      "intent": [
+        "palm"
+      ],
+      "source": 4,
+      "inSec": 7.2,
+      "outSec": 8.08,
+      "frames": 22,
+      "focus": 0.5208,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "ещё час.",
+      "intent": [
+        "waves"
+      ],
+      "source": 6,
+      "inSec": 7.0,
+      "outSec": 8.44,
+      "frames": 36,
+      "focus": 0.4622,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "А на берегу она показала мне,",
+      "intent": [
+        "horizon"
+      ],
+      "source": 5,
+      "inSec": 3.0,
+      "outSec": 4.48,
+      "frames": 37,
+      "focus": 0.8,
+      "zoom": 1,
+      "vertical": 0.5
+    },
+    {
+      "text": "что набрала в семь утра.",
+      "intent": [
+        "memory",
+        "dawn"
+      ],
+      "source": 10,
+      "inSec": 19.4,
+      "outSec": 20.84,
+      "frames": 36,
+      "focus": 0.0,
+      "zoom": 1.1,
+      "vertical": 0.3
+    },
+    {
+      "text": "И не отправила.",
+      "intent": [
+        "waves",
+        "water"
+      ],
+      "source": 6,
+      "inSec": 17.4,
+      "outSec": 19.76,
+      "frames": 59,
+      "focus": 0.4766,
+      "zoom": 1.21,
+      "vertical": 0.6
+    },
+    {
+      "text": "«Может, завтра?»",
+      "intent": [
+        "horizon",
+        "sunset"
+      ],
+      "source": 5,
+      "inSec": 7.4,
+      "outSec": 10.6,
+      "frames": 80,
+      "focus": 0.22,
+      "zoom": 1.09,
+      "vertical": 0.4
+    }
+  ]
+}

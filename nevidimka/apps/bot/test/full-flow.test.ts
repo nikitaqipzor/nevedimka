@@ -13,7 +13,7 @@ import { join } from "node:path";
 import pg from "pg";
 import type { Bot } from "grammy";
 import type { Update } from "grammy/types";
-import { startMockAnthropic } from "./mock-anthropic.js";
+import { startMockOpenAi } from "./mock-openai.js";
 import { startMockTelegram, lastBotReply, type MockTelegramCall } from "./mock-telegram.js";
 
 const ADMIN_URL = process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres";
@@ -63,7 +63,8 @@ function callbackUpdate(data: string): Update {
 
 let bot: Bot<any>;
 let tgCalls: MockTelegramCall[];
-let mockAi: Awaited<ReturnType<typeof startMockAnthropic>>;
+let mockAi: Awaited<ReturnType<typeof startMockOpenAi>>;
+let rejectNextPrivacyCheck = false;
 let mockTg: Awaited<ReturnType<typeof startMockTelegram>>;
 let db: typeof import("@nevidimka/db");
 let userId: string;
@@ -107,10 +108,14 @@ before(async () => {
   process.env.TELEGRAM_CHANNEL_ID = "@test_channel";
   process.env.AI_RATE_LIMIT_MAX_CALLS = "1000";
 
-  mockAi = await startMockAnthropic();
+  mockAi = await startMockOpenAi({ shouldReject: (instructions) => {
+    if (!rejectNextPrivacyCheck || !instructions.includes("контролёр приватности")) return false;
+    rejectNextPrivacyCheck = false;
+    return true;
+  } });
   mockTg = await startMockTelegram();
-  process.env.ANTHROPIC_API_KEY = "test-key";
-  process.env.ANTHROPIC_API_BASE_URL = mockAi.url;
+  process.env.OPENAI_API_KEY = "test-key";
+  process.env.OPENAI_BASE_URL = mockAi.url;
   process.env.TELEGRAM_BOT_TOKEN = "TEST:TOKEN";
   process.env.TELEGRAM_API_BASE_URL = mockTg.url;
   tgCalls = mockTg.calls;
@@ -256,19 +261,59 @@ test("/post: AI editor -> privacy check -> publish -> idempotency on retry", asy
   const draftAfterPick = await dbRows(`select * from content_drafts where id = '${draftId}'`);
   assert.notEqual(draftAfterPick[0].chosen_version_id, null);
 
-  await bot.handleUpdate(callbackUpdate(`post:publish:${draftId}`));
-  const sent = tgCalls.find((c) => c.method === "sendMessage" && c.payload.chat_id === "@test_channel");
+  const replyButton = (label: string) => {
+    const markup = tgCalls.filter((call) => call.method === "sendMessage" && call.payload.reply_markup)
+      .at(-1)?.payload.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] };
+    const button = markup?.inline_keyboard.flat().find((item) => item.text === label);
+    assert.ok(button);
+    return button.callback_data;
+  };
+  const channelMessages = () => tgCalls.filter((call) => call.method === "sendMessage" &&
+    call.payload.chat_id === "@test_channel");
+
+  const originalConfirmation = replyButton("Опубликовать");
+  const unchecked = await db.addContentVersion({ userId, draftId, step: "final", text: "Новая версия" });
+  await db.setChosenVersion(userId, draftId, unchecked.id);
+  await bot.handleUpdate(callbackUpdate(originalConfirmation));
+  assert.equal(channelMessages().length, 0, "an outdated confirmation must not send a newer unchecked draft");
+  assert.equal((await db.getContentDraft(userId, draftId))?.chosenVersionId, unchecked.id);
+
+  rejectNextPrivacyCheck = true;
+  await bot.handleUpdate(callbackUpdate(`post:pick:short:${draftId}`));
+  const saved = await db.getContentDraft(userId, draftId);
+  assert.ok(saved?.chosenVersionId);
+  const savedVersion = await db.getContentVersion(userId, saved.chosenVersionId);
+  assert.match(savedVersion?.text ?? "", /Настроил окружение проекта/);
+  assert.equal(savedVersion?.privacyFlags, undefined);
+  assert.match(lastBotReply(tgCalls) ?? "", /Черновик сохранён/);
+
+  await bot.handleUpdate(callbackUpdate(replyButton("Проверить ещё раз")));
+  const confirmation = replyButton("Опубликовать");
+  const reviewedDraft = await db.getContentDraft(userId, draftId);
+  assert.ok(reviewedDraft?.chosenVersionId);
+  assert.equal(reviewedDraft.chosenVersionId, saved.chosenVersionId);
+  assert.deepEqual((await db.getContentVersion(userId, reviewedDraft.chosenVersionId))?.privacyFlags, []);
+
+  mockTg.failNextChannelMessage("@test_channel");
+  await bot.handleUpdate(callbackUpdate(confirmation));
+  assert.equal(channelMessages().length, 1);
+  assert.equal((await db.getPublicationByDraftId(userId, draftId))?.status, "failed");
+  assert.equal((await db.getContentDraft(userId, draftId))?.status, "ready_for_review");
+  assert.equal((await db.getContentDraft(userId, draftId))?.chosenVersionId, reviewedDraft.chosenVersionId);
+
+  await bot.handleUpdate(callbackUpdate(confirmation));
+  const sent = channelMessages().at(-1);
   assert.ok(sent, "bot must send the post to the channel");
   assert.match(sent!.payload.text as string, /День 1/);
-  const publications = await dbRows(`select * from publications where user_id = '${userId}'`);
-  assert.equal(publications.length, 1);
-  assert.equal(publications[0].status, "published");
+  assert.match(sent!.payload.text as string, /Настроил окружение проекта/);
+  assert.equal((await db.getPublicationByDraftId(userId, draftId))?.contentVersionId, reviewedDraft.chosenVersionId);
 
   // Idempotency: pressing "publish" again on the same draft must not create a second published row
-  await bot.handleUpdate(callbackUpdate(`post:publish:${draftId}`));
+  await bot.handleUpdate(callbackUpdate(confirmation));
   const publicationsAfterRetry = await dbRows(`select * from publications where user_id = '${userId}'`);
   const publishedCount = publicationsAfterRetry.filter((p: any) => p.status === "published").length;
   assert.equal(publishedCount, 1, "unique index must prevent a duplicate published row");
+  assert.equal(channelMessages().length, 2, "only the rejected send and the successful retry reach Telegram");
 });
 
 test("/export sends a document containing this user's real data", async () => {
@@ -332,4 +377,52 @@ test("/delete: wrong confirmation text cancels, correct text deletes everything 
   await assert.rejects(access(evidencePath), "account deletion must remove owned evidence files");
   await assert.rejects(access(originalVideoPath), "account deletion must remove original videos");
   await assert.rejects(access(masterVideoPath), "account deletion must remove video work directories");
+});
+
+test("daily cycle continues without AI and offers the evening step on the next day", async () => {
+  const { AI_RATE_LIMIT } = await import("@nevidimka/ai");
+  const previousLimit = AI_RATE_LIMIT.maxCalls;
+  AI_RATE_LIMIT.maxCalls = 0;
+  try {
+    await bot.handleUpdate(textUpdate("/start"));
+    await bot.handleUpdate(callbackUpdate("onboarding:day0_confirm"));
+    await bot.handleUpdate(textUpdate("Каждый день делаю конкретный шаг."));
+    await bot.handleUpdate(textUpdate("Собрать рабочий прототип"));
+    await bot.handleUpdate(callbackUpdate("onboarding:length:180"));
+    await bot.handleUpdate(callbackUpdate("onboarding:dir_toggle:Создание"));
+    await bot.handleUpdate(callbackUpdate("onboarding:dir_done"));
+    assert.match(lastBotReply(tgCalls) ?? "", /первый этап/i);
+    await bot.handleUpdate(textUpdate("Проверить идею"));
+    await bot.handleUpdate(textUpdate("14"));
+    await bot.handleUpdate(callbackUpdate("onboarding:mission_accept"));
+
+    const [milestone] = await dbRows("select missions.title as goal, milestones.title, target_day from milestones join missions on missions.id = milestones.mission_id");
+    assert.deepEqual(milestone, { goal: "Собрать рабочий прототип", title: "Проверить идею", target_day: 14 });
+    await bot.handleUpdate(textUpdate("/today"));
+    await bot.handleUpdate(textUpdate("4 3 4 2"));
+    assert.match(lastBotReply(tgCalls) ?? "", /главную задачу вручную/i);
+    await bot.handleUpdate(textUpdate("Написать сценарий"));
+    const [task] = await dbRows("select id, title from tasks where is_main_task");
+    assert.equal(task?.title, "Написать сценарий");
+
+    await bot.handleUpdate(callbackUpdate(`report:${task.id}`));
+    await bot.handleUpdate(textUpdate("Черновик сценария готов."));
+    const [evidence] = await dbRows("select raw_text from evidences where kind = 'text'");
+    assert.equal(evidence?.raw_text, "Черновик сценария готов.");
+    assert.match(lastBotReply(tgCalls) ?? "", /отчёт сохранён/i);
+    await bot.handleUpdate(callbackUpdate(`report:progress:100:${task.id}`));
+    const [completed] = await dbRows(`select status, completion_percent from tasks where id = '${task.id}'`);
+    assert.deepEqual(completed, { status: "done", completion_percent: 100 });
+
+    await bot.handleUpdate(textUpdate("/evening"));
+    await bot.handleUpdate(textUpdate("Убрал лишние детали.\nПоказать сценарий коллеге"));
+    const [evening] = await dbRows("select evening_review_note from daily_plans");
+    assert.match(evening?.evening_review_note ?? "", /Показать сценарий коллеге/);
+    await dbRows("update daily_plans set date = date - 1");
+    await bot.handleUpdate(textUpdate("/today"));
+    await bot.handleUpdate(textUpdate("4 4 4 1"));
+    assert.match(lastBotReply(tgCalls) ?? "", /Показать сценарий коллеге/);
+  } finally {
+    AI_RATE_LIMIT.maxCalls = previousLimit;
+  }
 });

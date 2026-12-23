@@ -12,6 +12,7 @@ import {
 import { AiRateLimitExceededError, chatWithMentor } from "@nevidimka/ai";
 import { validateTextLength } from "@nevidimka/shared-types";
 import { requireSession } from "@/lib/session";
+import { isAiConfigured } from "@/lib/aiAvailability";
 import { dayNumberFor, todayInTimezone } from "@/lib/dates";
 
 export async function GET(): Promise<NextResponse> {
@@ -19,7 +20,7 @@ export async function GET(): Promise<NextResponse> {
   if (session instanceof NextResponse) return session;
 
   const messages = await listMentorMessages(session.userId, 50);
-  return NextResponse.json({ messages });
+  return NextResponse.json({ messages, aiConfigured: isAiConfigured() });
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -37,6 +38,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ code: "TEXT_TOO_LONG", message: lengthError }, { status: 400 });
   }
 
+  if (!isAiConfigured()) {
+    return NextResponse.json({ code: "AI_UNAVAILABLE", message: "AI-наставник пока не подключён." }, { status: 503 });
+  }
   const [user, mission] = await Promise.all([getUserById(userId), getActiveMission(userId)]);
   if (!user || !mission) {
     return NextResponse.json({ code: "NO_ACTIVE_MISSION" }, { status: 422 });
@@ -61,7 +65,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const todayMainTask = todayTasks.find((t) => t.isMainTask);
 
   const history = await listMentorMessages(userId, 20);
-  await addMentorMessage({ userId, role: "user", content: message });
 
   let mentorResult: Awaited<ReturnType<typeof chatWithMentor>>;
   try {
@@ -85,9 +88,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (err instanceof AiRateLimitExceededError) {
       return NextResponse.json({ code: "AI_RATE_LIMIT_EXCEEDED", message: err.message }, { status: 429 });
     }
-    throw err;
+    return NextResponse.json({ code: "AI_UNAVAILABLE", message: "Наставник временно недоступен." }, { status: 503 });
   }
   const { output, tokensIn, tokensOut, costUsd } = mentorResult;
+  await addMentorMessage({ userId, role: "user", content: message });
   await logAiCall({ userId, role: "orchestrator", input: { message }, output, tokensIn, tokensOut, costUsd });
 
   const assistantMessage = await addMentorMessage({

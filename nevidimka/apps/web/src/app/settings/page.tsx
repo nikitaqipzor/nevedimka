@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AppearancePicker } from "@/components/NorthAppearance";
 import { apiFetch, ApiError } from "@/lib/apiClient";
-import { Eyebrow, GhostButton, Panel, PrimaryButton } from "@/components/ui";
+import { GhostButton, Panel, PrimaryButton } from "@/components/ui";
 
 interface SettingsResponse {
   timezone: string;
@@ -27,14 +28,16 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [channelInput, setChannelInput] = useState("");
   const [channelBusy, setChannelBusy] = useState(false);
   const [channelError, setChannelError] = useState<string | null>(null);
   const [channelMessage, setChannelMessage] = useState<string | null>(null);
 
-  async function load() {
+  async function load(initialLoad?: AbortSignal) {
     const res = await apiFetch<SettingsResponse>("/api/settings");
+    if (initialLoad?.aborted) return;
     setData(res);
     setTimezoneInput(res.timezone);
     setMorningEnabled(res.reminderHourMorning !== null);
@@ -45,7 +48,11 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    load();
+    const initialLoad = new AbortController();
+    void load(initialLoad.signal).catch(() => {
+      if (!initialLoad.signal.aborted) setError("Не удалось загрузить настройки профиля. Оформление доступно на этом устройстве.");
+    });
+    return () => initialLoad.abort();
   }, []);
 
   async function saveTimezone() {
@@ -113,30 +120,40 @@ export default function SettingsPage() {
         method: "POST",
         body: JSON.stringify({ confirm: "DELETE" }),
       });
-      window.location.href = "/today";
+      setDeleted(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Не удалось удалить аккаунт.");
       setDeleteBusy(false);
     }
   }
 
-  if (!data) return <div className="px-5 pt-8 text-sm text-ink-faint">Загрузка…</div>;
+  if (deleted) return (
+    <section className="fixed inset-0 z-50 bg-base px-5 pt-8 text-ink">
+      <h1 role="status">Аккаунт удалён</h1>
+      <p className="my-4 text-sm">Можно закрыть приложение. При следующем входе будет создан новый пустой профиль.</p>
+      <a href="/today" className="text-brass">Начать заново</a>
+    </section>
+  );
+  if (!data) return <div className="px-5 pt-4"><AppearancePicker />
+    <p className="mt-4 text-sm text-ink-dim">{error || "Загрузка…"}</p>
+  </div>;
 
   return (
     <div className="px-5 pt-6 pb-6">
-      <Eyebrow>Настройки</Eyebrow>
+      <AppearancePicker />
 
       {(message || error) && (
         <div className={`mt-3 text-xs ${error ? "text-warn" : "text-brass"}`}>{error ?? message}</div>
       )}
 
       <Panel className="mt-4">
-        <div className="text-sm text-ink">Часовой пояс</div>
+        <label htmlFor="settings-timezone" className="text-sm text-ink">Часовой пояс</label>
         <p className="mt-1 text-xs text-ink-faint">
           IANA-формат, например Europe/Moscow, Europe/Amsterdam, Asia/Almaty.
           Влияет на номер дня пути и на время напоминаний ниже.
         </p>
         <input
+          id="settings-timezone"
           value={timezoneInput}
           onChange={(e) => setTimezoneInput(e.target.value)}
           className="mt-2 w-full rounded-sm border border-line bg-panel-raised px-3 py-2 text-sm text-ink"

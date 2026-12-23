@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111316">
+  <title>Невидимка — без сети</title>
+  <style>
+    body { min-height: 100dvh; box-sizing: border-box; margin: 0; padding: 24px; display: grid; place-items: center; color: #f5f5f5; background: #111316; font: 1rem system-ui, sans-serif; }
+    main { max-width: 26rem; }
+    p { color: #c5c7cb; line-height: 1.5; }
+    button { min-height: 44px; padding: 10px 16px; border: 1px solid #d7b551; border-radius: 6px; background: transparent; color: #f5f5f5; font: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Нет сети</h1>
+    <p>Подключитесь к интернету, чтобы войти и открыть свой план.</p>
+    <button type="button" id="retry">Повторить</button>
+  </main>
+  <script>
+    const retry = () => window.location.reload();
+    document.getElementById("retry").addEventListener("click", retry);
+    window.addEventListener("online", retry, { once: true });
+  </script>
+</body>
+</html>

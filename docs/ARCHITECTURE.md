@@ -1,43 +1,45 @@
-# ARCHITECTURE.md
+# Архитектура «Невидимки»
 
-## Overview
-The product is an npm workspaces monorepo with three runtime applications: a Telegram bot, a Next.js Mini App/PWA, and a background video worker. Shared packages own database access, AI orchestration, Telegram integration, video processing, logging, and domain types.
+`nevidimka/` — монорепозиторий TypeScript с npm workspaces. PostgreSQL хранит пользователей, путь и задачи, отчёты, черновики, публикации и очереди. Приложения используют общий пакет `@nevidimka/db` и миграции SQL через драйвер `pg`.
 
-## Main Areas
-- `nevidimka/apps/bot`: Telegram transport and user conversation state
-- `nevidimka/apps/web`: UI, session authentication, CSRF gate, API routes
-- `nevidimka/apps/worker`: video queue claims, ffmpeg pipeline, publication
-- `nevidimka/packages/db`: persistence and RLS enforcement
-- `nevidimka/packages/ai`: provider retries, role prompts, response schemas, cost logging
-- `nevidimka/packages/video`: probing, transcription, cuts, transforms, previews
-- `nevidimka/packages/telegram`: Telegram Bot API operations
-- `nevidimka/packages/shared-types`: shared domain contracts
+| Область | Назначение |
+| --- | --- |
+| [apps/bot](../nevidimka/apps/bot/) | grammY, команды Telegram, онбординг, ежедневный цикл и напоминания |
+| [apps/web](../nevidimka/apps/web/) | Next.js App Router, Mini App/PWA, API, настройки и студия |
+| [apps/worker](../nevidimka/apps/worker/) | Обработка видео, доставка через API внешних площадок |
+| [packages/db](../nevidimka/packages/db/) | PostgreSQL, миграции, RLS, репозитории и очереди |
+| [packages](../nevidimka/packages/) | OpenAI, Telegram API, ffmpeg, общие типы и логирование |
 
-## Data Flows
-- Bot: Telegram update -> grammY middleware -> handler -> shared package -> Postgres/AI/Telegram -> reply
-- Web: Telegram `initData` -> signed session cookie -> API route -> shared package -> Postgres/AI -> JSON -> React UI
-- Video: Telegram upload -> shared `VIDEO_STORAGE_ROOT` + DB asset -> worker claim -> ASR/ffmpeg -> preview -> user confirmation -> final render -> Telegram publication
-- Reminder: hourly cron -> system-scoped user query -> timezone check -> Telegram message
+Mini App передаёт подписанные Telegram данные в `/api/auth/miniapp`. Сервер проверяет подпись, выдаёт сессию и обращается к PostgreSQL в контексте пользователя. Обычный браузер может использовать явно включённый режим локальной разработки. Бот и Mini App работают с общими репозиториями данных.
 
-## Critical Boundaries
-- Every user-owned database operation must run through `withUserContext`.
-- `DATABASE_URL` must use a `NOBYPASSRLS` role; migrations and reviewed system operations use the distinct `SYSTEM_DATABASE_URL` pool.
-- Account deletion may remove only paths contained by `EVIDENCE_STORAGE_ROOT` or `VIDEO_STORAGE_ROOT`, including real-path checks against symlink escape.
-- Bot and web must share domain behavior rather than independently reimplementing rules.
-- Publication must remain idempotent and require explicit confirmation.
-- External providers must stay behind package-level adapters with timeouts and bounded retries.
-- Video paths must never be accepted directly from client input.
+Текст для Telegram проходит через редактор, выбранную финальную версию и проверку приватности. После подтверждения приложение отправляет текст в настроенный канал. Видео обрабатывает воркер через ffmpeg, после подтверждения он публикует финальный ролик.
 
-## High-Risk Areas
-- Telegram authentication, sessions, and owner gate
-- Database roles, schema, migrations, and RLS
-- Publication, editing, and deletion of channel messages
-- AI privacy and spending controls
-- Local file storage and account deletion
-- Worker recovery, duplicate jobs, and retries
-- Production config, secrets, and deployment
+Для Instagram и Threads Mini App ставит подтверждённые отправки в PostgreSQL. Воркер получает задания, передаёт медиа площадке по временной подписанной HTTPS-ссылке и записывает статус доставки. Отправка с неопределённым результатом требует сверки на площадке. Ручной режим X готовит фото и подпись в браузере.
 
-## Notes
-- The application remains nested under `nevidimka/` for now. Root CI uses that directory explicitly.
-- `packages/db/src/repository.ts` is a known oversized module and should be split by domain without changing its public contracts.
-- Local disk storage is acceptable for owner-only development; all deleting processes must mount both roots, but private object storage remains the multi-user target.
+Миграция 013 добавляет studio_uploads и studio_deliveries с RLS и отдельным заданием на площадку. Существующие публикации не изменяются. Файлы хранятся в PostgreSQL до удаления аккаунта, автоматической очистки нет. Откат удаляет новые таблицы вместе с загруженными файлами и статусами. Для веб-процесса требуется ffprobe. Telegram проверяет право пользователя и бота при привязке канала, постановке и обработке новых заданий. Для Meta нужен настроенный SOCIAL_OWNER_TELEGRAM_ID, HTTPS и общая подпись веб-процесса и воркера.
+
+На время [личного пилота](WEEK_PILOT.md) игра и обучение выключены в [features.ts](../nevidimka/apps/web/src/lib/features.ts). Прямой вход на `/learn` возвращает в «Ещё». Наставник игнорирует параметр урока. Ранее сохранённые практики остаются личными идеями. Для возврата модулей измените соответствующие флаги и пересоберите веб-приложение.
+
+## Личное и совместное развитие
+
+Из меню «Ещё» открываются пять разделов. Для работы с ними нужны миграции 014–019 и `020_circle_reports.sql`. Для Reels также нужна отдельная `020_reels.sql`. Откат удалит данные соответствующих новых таблиц. Перед применением к рабочей базе требуется отдельное решение.
+
+| Раздел | Связи и хранение |
+| --- | --- |
+| [История](story.md) | Дневник, задачи и вложения доступны владельцу. Видеоворкер обрабатывает очередь 014 и проверяет добровольное расписание 019. Студия получает черновик на одну навигацию в той же вкладке. |
+| [Инкубатор](incubator.md) | Разборы в 018 связаны с личными идеями. Подтверждённые шаги дополняют текущий план без замены основной задачи. |
+| [Карта личности](profile-map.md) | В 015 хранятся факты и их версии. Внешней модели передаются только отмеченные записи по запросу владельца. |
+| [Капсулы](capsules.md) | В 016 хранятся конверты и закрытое до срока содержимое. Бот раз в минуту проверяет сроки и уведомляет о готовности без текста письма. |
+| [Комнаты](circles.md) | В 017 доступ регулируют RLS и функции членства. Активны общие цели, задания на двоих, отчёты и календарь. Предыдущие персонажи, визиты, награды и уроки остаются в базе. |
+
+Личный JSON-экспорт включает записи и метаданные фильмов без бинарных вложений, версии карты, разборы, расписание, конверты, уже открытые письма и собственные сведения об участии в комнатах. В нём нет чужих профилей, кодов приглашения и содержимого запечатанных писем. Файлы фильма скачиваются отдельно из архива. Медиа в новых таблицах увеличивают размер базы, автоматического срока очистки нет.
+
+[Команды](COMMANDS.md) · [Контракты](API_CONTRACTS.md) · [Спецификация продукта](../nevidimka/docs/PROJECT_SPEC.md)
+
+### Reels на локальном компьютере
+
+Редактор `/studio/reel` сохраняет приватные версии и файлы в PostgreSQL через локальный API. Отдельный Windows-воркер `reel-runner` забирает задания, запускает Python и FFmpeg, проверяет декодирование и сохраняет результат. Истории используют свою очередь. Передача в студию остаётся внутри вкладки, доставка Reels закрыта. [Границы и восстановление](REELS_RELEASE.md).
+
+## Разделение прав и хранилищ
+
+Запросы от пользователя идут через DATABASE_URL с ограниченной ролью, привилегированные фоновые операции и миграции через SYSTEM_DATABASE_URL. В Docker Compose отдельный шаг db-bootstrap готовит роль приложения. Для удаления данных процессу нужен доступ к обоим хранилищам EVIDENCE_STORAGE_ROOT и VIDEO_STORAGE_ROOT. Сессии бота хранятся отдельно в BOT_SESSION_STORAGE_ROOT.

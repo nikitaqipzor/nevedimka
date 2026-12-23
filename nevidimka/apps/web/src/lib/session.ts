@@ -20,7 +20,7 @@ export async function createSessionToken(payload: SessionPayload): Promise<strin
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: ALG })
     .setIssuedAt()
-    .setExpirationTime("30d")
+    .setExpirationTime(process.env.REELS_PILOT_ORIGIN ? "24h" : "30d")
     .sign(getSecret());
 }
 
@@ -30,6 +30,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     if (typeof payload.userId !== "string" || typeof payload.telegramId !== "string") {
       return null;
     }
+    if (process.env.REELS_PILOT_ORIGIN && payload.telegramId !== process.env.OWNER_TELEGRAM_ID) return null;
     return { userId: payload.userId, telegramId: payload.telegramId };
   } catch {
     return null;

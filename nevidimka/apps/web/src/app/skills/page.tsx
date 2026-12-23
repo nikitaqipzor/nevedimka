@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { features } from "@/lib/features";
 import type { SkillProgress } from "@nevidimka/shared-types";
 import { apiFetch, ApiError } from "@/lib/apiClient";
 import { EmptyState, Eyebrow, GhostButton, Panel } from "@/components/ui";
@@ -12,12 +14,17 @@ interface Guidance {
 
 export default function SkillsPage() {
   const [skills, setSkills] = useState<SkillProgress[] | null>(null);
+  const [aiConfigured, setAiConfigured] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [guidance, setGuidance] = useState<Guidance[] | null>(null);
   const [insightBusy, setInsightBusy] = useState(false);
   const [insightError, setInsightError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<{ skills: SkillProgress[] }>("/api/skills").then((res) => setSkills(res.skills));
+    apiFetch<{ skills: SkillProgress[]; aiConfigured: boolean }>("/api/skills").then((res) => {
+      setAiConfigured(res.aiConfigured);
+      setSkills(res.skills);
+    }).catch(() => setLoadFailed(true));
   }, []);
 
   async function askForGuidance() {
@@ -36,9 +43,11 @@ export default function SkillsPage() {
   return (
     <div className="px-5 pt-6">
       <Eyebrow>Карта навыков</Eyebrow>
+      <Link className="mt-4 block text-sm text-brass" href="/profile-map">Мои интересы и сильные стороны →</Link>
+      {features.education && <Link className="mt-4 block text-sm text-brass" href="/learn">Обучение · От файла до публикации →</Link>}
 
       <div className="mt-4 space-y-3">
-        {skills === null && <div className="text-sm text-ink-faint">Загрузка…</div>}
+        {skills === null && <div className="text-sm text-ink-faint">{loadFailed ? "Не удалось загрузить навыки. Обнови страницу." : "Загрузка…"}</div>}
         {skills?.length === 0 && (
           <EmptyState title="Направлений пока нет" hint="Появятся из активной миссии." />
         )}
@@ -60,7 +69,7 @@ export default function SkillsPage() {
           </Panel>
         ))}
 
-        {skills && skills.length > 0 && (
+        {aiConfigured && skills && skills.length > 0 && (
           <Panel>
             <Eyebrow>Наставник по навыкам</Eyebrow>
             {guidance === null ? (

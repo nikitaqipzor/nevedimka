@@ -33,7 +33,7 @@ export interface RoleCallMeta {
 /**
  * Parses and schema-validates a role's raw response, wrapping any failure
  * (malformed JSON, schema mismatch — both realistic under truncation at low
- * maxTokens) in an AiResponseParseError. The Anthropic API call has already
+ * maxTokens) in an AiResponseParseError. The OpenAI API call has already
  * succeeded and been billed by this point, so the error carries the cost
  * data along rather than losing it silently.
  */
@@ -55,7 +55,7 @@ function parseRoleOutput<T>(roleName: string, schema: ZodType<T>, result: CallRo
 }
 
 /**
- * Records a role call that was billed by Anthropic but never produced usable
+ * Records a role call that was billed by OpenAI but never produced usable
  * output, so the spend still lands in ai_logs.
  *
  * Why this lives here and not in the callers: AiResponseParseError was built
@@ -63,7 +63,7 @@ function parseRoleOutput<T>(roleName: string, schema: ZodType<T>, result: CallRo
  * ever caught it. Every call site follows the same shape (catch
  * AiRateLimitExceededError, rethrow everything else, then logAiCall on the
  * success path only), so a parse failure escaped past the logging line
- * entirely. Two consequences, both silent: real Anthropic spend went
+ * entirely. Two consequences, both silent: real model spend went
  * unrecorded, and — because assertAiRateLimit counts rows in ai_logs — a
  * role whose output keeps failing validation never counted against the rate
  * limit, so a persistently malformed response could be retried in a loop
@@ -110,14 +110,13 @@ async function callAndParseRole<T>(params: {
   maxTokens: number;
   userId?: string;
 }): Promise<{ output: T } & RoleCallMeta> {
-  const result = await callRole({
-    systemPrompt: params.systemPrompt,
-    input: params.input,
-    maxTokens: params.maxTokens,
-    userId: params.userId,
-  });
-
   try {
+    const result = await callRole({
+      systemPrompt: params.systemPrompt,
+      input: params.input,
+      maxTokens: params.maxTokens,
+      userId: params.userId,
+    });
     const output = parseRoleOutput(params.role, params.schema, result);
     return {
       output,
@@ -127,7 +126,7 @@ async function callAndParseRole<T>(params: {
     };
   } catch (err) {
     if (err instanceof AiResponseParseError) {
-      await logFailedRoleCall(params.role, params.userId, params.input, result, err.message);
+      await logFailedRoleCall(params.role, params.userId, params.input, err, err.message);
     }
     throw err;
   }
@@ -141,6 +140,8 @@ export interface DayPlannerInput {
   directions: string[];
   yesterdayMainTaskTitle?: string;
   yesterdayCompletionPercent?: number | null;
+  previousEveningReview?: string;
+  nextStep?: string;
   checkIn: {
     sleepQuality?: number;
     energy?: number;

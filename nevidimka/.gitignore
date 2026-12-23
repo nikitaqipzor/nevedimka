@@ -4,9 +4,16 @@ build/
 .next/
 .env
 .env.local
+/.env.x.local
+/.env.x.local.*.tmp
+/.env.threads.local
+/.env.telegram.local
+/.env.instagram.local
 *.log
 .DS_Store
 *.tsbuildinfo
+/apps/bot/storage/
+/apps/web/.e2e-video-storage/
 test/**/*.js
 test/**/*.js.map
 test/**/*.d.ts

@@ -3,7 +3,8 @@
 import { useLoad } from "@/lib/useLoad";
 import type { Evidence } from "@nevidimka/shared-types";
 import { apiFetch } from "@/lib/apiClient";
-import { EmptyState, Eyebrow, LoadState, Panel } from "@/components/ui";
+import { EmptyState, LoadState, Panel } from "@/components/ui";
+import { StoryLink } from "@/components/StoryLink";
 
 const KIND_LABEL: Record<Evidence["kind"], string> = {
   text: "текст",
@@ -33,7 +34,8 @@ export default function JournalPage() {
 
   return (
     <div className="px-5 pt-6">
-      <Eyebrow>Дневник</Eyebrow>
+      <StoryLink />
+      <h2 className="mt-6 text-sm font-medium text-ink">Отчёты по задачам</h2>
 
       <div className="mt-4 space-y-3">
         {loadState !== "ready" && (

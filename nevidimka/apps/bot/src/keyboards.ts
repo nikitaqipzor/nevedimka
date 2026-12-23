@@ -42,7 +42,7 @@ export function directionsKeyboard(selected: string[]): InlineKeyboard {
     const mark = selected.includes(dir) ? "✅ " : "";
     kb.text(`${mark}${dir}`, `onboarding:dir_toggle:${dir}`).row();
   }
-  kb.text("Готово", "onboarding:dir_done");
+  kb.text("Готово", "onboarding:dir_done").row().text("Составить вручную", "onboarding:dir_manual");
   return kb;
 }
 
@@ -81,9 +81,15 @@ export function postVersionsKeyboard(draftId: string): InlineKeyboard {
     .text("Своя версия", `post:pick:custom:${draftId}`);
 }
 
-export function postConfirmKeyboard(draftId: string): InlineKeyboard {
+export function postConfirmKeyboard(draftId: string, versionId: string): InlineKeyboard {
   return new InlineKeyboard()
-    .text("Опубликовать", `post:publish:${draftId}`)
+    .text("Опубликовать", `post:publish:${versionId}`)
+    .text("Отмена", `post:cancel:${draftId}`);
+}
+
+export function postPrivacyRetryKeyboard(draftId: string, versionId: string): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("Проверить ещё раз", `post:check:${versionId}`)
     .text("Отмена", `post:cancel:${draftId}`);
 }
 

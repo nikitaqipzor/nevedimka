@@ -1,0 +1,20 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Коллекция 01 · Невидимка</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151624;color:#fff4e5;font:16px system-ui}main{max-width:1500px;margin:auto;padding:4vw}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}small{color:#f6bb79;letter-spacing:3px;font:600 13px monospace}h1{font-size:clamp(30px,4vw,62px);margin:10px 0;letter-spacing:-.05em}figure{margin:24px 0;overflow:hidden;border-radius:24px;background:#222737}video{width:100%;display:block}button{font:inherit;cursor:pointer;border:1px solid #484963;background:#232537;color:inherit;border-radius:14px;padding:13px 18px}button:hover{border-color:#ffce98}button[aria-pressed=true]{color:#211f35;background:#ffce98}nav button{flex:1}p{color:#cac8dd}figure.single{max-width:min(53vh,100%);margin:20px auto}figure.single video{width:420%;transform:translateX(var(--left))}a{color:#ffce98} @media(max-width:650px){nav button{font-size:14px;padding:10px 6px}nav button:first-child{flex-basis:100%}footer{font-size:14px}}
+</style>
+<main><small>НЕВИДИМКА　/　КОЛЛЕКЦИЯ 01</small><header><h1>Спутники · День 180</h1><button id=pause>Пауза</button></header>
+<figure><video autoplay loop muted playsinline poster=preview.png src=Collection.mp4></video></figure>
+<nav></nav><footer><p></p><a href="../heroes2.html">Календарь в стиле 2D ↗</a></footer></main>
+<script>
+const v=document.querySelector('video'),f=document.querySelector('figure'),b=document.querySelector('#pause'),names=['Все вместе','Уголёк','Тая','Бип','Луми']
+function show(n){
+ f.classList.toggle('single',!!n)
+ f.style.setProperty('--left',((100/8.4)-(50+(n-2.5)*300/12.46))+'%')
+ document.querySelectorAll('nav button').forEach((el,i)=>el.ariaPressed=i===n)
+ document.querySelector('p').textContent=['Выбери фигурку, чтобы рассмотреть её ближе.','Король заката · Бархатная шерсть, шерстяной шарф и латунная корона','Первооткрыватель · Медные локоны, китель и фуражка','Орбитальная станция · Эмаль, светящийся дисплей и спутник','Древо снов · Нефритовые крылья и аметистовый кулон'][n]
+}
+names.forEach((name,i)=>{let el=document.createElement('button');el.textContent=name;el.onclick=()=>show(i);document.querySelector('nav').append(el)})
+b.onclick=()=>v.paused?v.play():v.pause()
+v.onpause=()=>b.textContent='Смотреть';v.onplay=()=>b.textContent='Пауза'
+show(innerWidth<650?1:0)
+</script></html>

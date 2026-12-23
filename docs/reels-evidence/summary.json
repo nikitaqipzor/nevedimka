@@ -1,0 +1,30 @@
+{
+  "all": {
+    "count": 100,
+    "ready": 100,
+    "p95": 30.28,
+    "max": 42.572,
+    "retries": 0
+  },
+  "long": {
+    "count": 20,
+    "ready": 20,
+    "p95": 37.057,
+    "max": 42.572,
+    "retries": 0
+  },
+  "short": {
+    "count": 80,
+    "ready": 80,
+    "p95": 25.061,
+    "max": 40.535,
+    "retries": 0
+  },
+  "extra": {
+    "count": 5,
+    "ready": 5,
+    "p95": 32.051,
+    "max": 32.051,
+    "retries": 0
+  }
+}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Невидимка · Север</title>
+<style>
+*{box-sizing:border-box}body{margin:0;--w:390px;--h:844px;font:15px "Segoe UI",Arial,sans-serif;background:#e3e9ed;color:#182a40}
+header,main,nav,.modes,.controls,.brand,.title{display:flex;align-items:center;justify-content:center}
+header{width:min(calc(var(--w)*3 + 42px),calc(100% - 28px));margin:0 auto;padding:12px 0 11px;justify-content:space-between;border-bottom:1px solid #192a411a}
+.brand{font-weight:670;font-size:20px;letter-spacing:-.8px;gap:8px}
+.brand:before{content:'';width:21px;height:21px;background:radial-gradient(ellipse 7px 9px at 69% 37%,#e3e9ed 97%,#182a40 101%);border-radius:50%}
+nav,.modes{padding:4px;border-radius:30px;background:#d4dfe5;gap:1px}.modes{display:none}
+button{border:0;cursor:pointer;background:transparent;font:inherit;color:inherit;border-radius:40px;min-height:35px;font-size:14px;padding:0 17px}
+button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #334e6222}
+.controls button{padding:0 8px;display:flex;align-items:center;gap:6px;height:39px}.controls i{font:700 17px Arial;font-style:normal}
+main{gap:21px}.unit{width:var(--w)}.title{height:48px;font-size:17px;letter-spacing:-.5px;font-weight:670;padding:0 3px;gap:9px;width:100%}
+.title:before{content:'';width:12px;height:12px;background:var(--swatch);border-radius:50%}
+.title small{font-weight:450;letter-spacing:0;font-size:13px;color:#4e6376}
+.title:after{content:'↗';margin-left:auto;font-size:18px}
+.viewport{width:var(--w);height:var(--h);border-radius:26px;overflow:hidden;box-shadow:0 10px 26px -14px #17273f60,0 0 0 1px #17273f13}
+iframe{display:block;width:390px;height:844px;transform-origin:0 0;transform:scale(var(--s));border:0}
+footer{font-size:13px;line-height:1.4;margin:11px;text-align:center;color:#506072}
+.zoom .unit:not(.active){display:none}.zoom .title:after{content:'Все варианты';font-size:13px;font-weight:500}.zoom small{display:none}
+@media(max-width:970px){
+ header{width:min(100%,430px);padding:5px;gap:4px;border:none;height:54px}
+ .brand,nav,footer,.title,.controls span,.unit:not(.active){display:none}
+ .modes{display:flex;flex:1}.modes button{flex:1;padding:0 5px;min-height:36px}
+ .controls button{padding:0;width:33px;justify-content:center}
+ .unit,.viewport{width:min(100vw,412px);height:calc(100dvh - 54px);border-radius:0}
+ iframe{width:100%;height:100%;transform:none}
+}
+</style>
+<header>
+<div class="brand">Невидимка</div><nav aria-label="Разделы"></nav><div class="modes"></div>
+<div class="controls"><button id="motion" aria-label="Пауза анимации"><i>Ⅱ</i><span>Пауза</span></button><button id="reset" aria-label="Начать заново" title="Сбросить макеты"><i>↺</i></button></div>
+</header>
+<main></main>
+<footer>Выберите раздел или увеличьте один вариант. В Live нажмите на время или погоду в пейзаже. Это демо, изменения хранятся до перезагрузки.</footer>
+<script>
+const template=/*app*/;
+const styles=[['light','Light','Утренний свет','#e79b5c'],['premium','Premium','Полярная ночь','#207c80'],['live','Live','Время и погода','#8d62ae']];
+const names={today:'Сегодня',path:'Путь',journal:'Дневник',studio:'Студия',more:'Ещё'};
+const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function button(parent,t,fn){const b=document.createElement('button');parent.append(b);b.textContent=t;b.onclick=fn;return b}
+function choose(i){
+ all('.unit').forEach((el,n)=>el.classList.toggle('active',n===i));
+ all('.modes button').forEach((el,n)=>el.setAttribute('aria-pressed',n===i));
+}
+function change(key,source){
+ all('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===key));
+ for(const frame of all('iframe')){
+  if(frame===source)continue;
+  const d=frame.contentDocument;d?.querySelector('dialog[open]')?.close();
+  d?.querySelector('[data-place="'+key+'"]')?.click();
+ }
+}
+for(const [key,name] of Object.entries(names))button(q('nav'),name,()=>change(key)).dataset.key=key;
+function motion(){
+ const b=q('#motion');b.firstElementChild.textContent=paused?'▶':'Ⅱ';b.lastElementChild.textContent=paused?'Анимация':'Пауза';
+ b.setAttribute('aria-label',paused?'Включить анимацию':'Пауза анимации');
+ for(const f of all('iframe'))f.contentWindow?.setMotion?.(!paused);
+}
+q('#motion').onclick=()=>{paused=!paused;motion()};
+styles.forEach(([key,label,hint,color],i)=>{
+ const unit=document.createElement('div');unit.className='unit';unit.style.setProperty('--swatch',color);
+ const t=button(unit,'Север '+label,()=>{choose(i);document.body.classList.toggle('zoom');resize()});
+ t.className='title';t.insertAdjacentHTML('beforeend','<small>'+hint+'</small>');
+ const box=document.createElement('div');box.className='viewport';unit.append(box);
+ const frame=document.createElement('iframe');frame.title='Север '+label;frame.name=key;
+ frame.onload=()=>{
+   const dock=frame.contentDocument.querySelector('#dock');
+   if(!dock)return;
+   new MutationObserver(()=>{
+    const k=dock.querySelector('[aria-current=page]')?.dataset.place;
+    if(k&&k!==q('nav [aria-pressed=true]')?.dataset.key)change(k,frame);
+   }).observe(dock,{attributes:true,subtree:true,attributeFilter:['aria-current']});
+   frame.contentWindow.setMotion(!paused);
+ };
+ frame.srcdoc=template.replace('STYLEKEY',key);box.append(frame);q('main').append(unit);
+ button(q('.modes'),label,()=>choose(i));
+});
+function resize(){
+ const zoom=document.body.classList.contains('zoom');
+ const s=Math.min(zoom?1.16:1,(innerWidth-75)/(zoom?390:1170),Math.max(.738,(innerHeight-159)/844));
+ document.body.style.setProperty('--s',s);document.body.style.setProperty('--w',390*s+'px');document.body.style.setProperty('--h',844*s+'px')
+}
+q('nav button').setAttribute('aria-pressed',true);q('#reset').onclick=()=>location.reload();
+choose(Math.max(0,styles.findIndex(([key])=>location.hash==='#'+key)));motion();resize();window.addEventListener('resize',resize);
+</script></html>

@@ -88,6 +88,24 @@ test("segmentsToSrt produces correctly formatted SRT timestamps", () => {
   assert.match(srt, /Первый шаг сделан\./);
 });
 
+test("a silent clip cut below one second still produces a JPEG and preview", async () => {
+  const dir = await mkdtemp(join(workDir, "silent-"));
+  const source = join(dir, "source.mp4");
+  await runCommand("ffmpeg", [
+    "-hide_banner", "-loglevel", "error",
+    "-f", "lavfi", "-i", "color=blue:size=320x180:rate=25:duration=9",
+    "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+    "-shortest", "-c:v", "libx264", "-c:a", "aac", source,
+  ]);
+  const result = await runPipelineToPreview(source, dir);
+  assert.ok((await probeVideo(result.processedPath)).durationSeconds < 0.9);
+  assert.ok((await probeVideo(result.previewPath)).durationSeconds > 0);
+  const { stdout } = await runCommand("ffprobe", [
+    "-v", "error", "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1", result.coverPath,
+  ]);
+  assert.match(stdout, /codec_name=mjpeg/);
+});
+
 test("full pipeline to preview: cuts applied, vertical crop, cover, preview all real and measured", async () => {
   const result = await runPipelineToPreview(sourcePath, workDir);
 

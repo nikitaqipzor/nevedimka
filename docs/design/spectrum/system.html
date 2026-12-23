@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Спектр · Дизайн-система Невидимки</title>
+<style>/*FONTS*/
+
+@page{size:1440px 1800px;margin:0}
+*{box-sizing:border-box}
+body{font:400 26px/1.36 Onest,sans-serif;margin:0;background:#28282c;color:#f9f9fc;letter-spacing:-.025em;-webkit-print-color-adjust:exact}
+.page{position:relative;margin:auto;width:1440px;height:1800px;padding:68px 80px;background:#09090d;isolation:isolate;overflow:hidden;break-after:page}
+.page:last-child{break-after:auto}
+header,footer,.row,.pair{display:flex;align-items:center;justify-content:space-between}
+header{height:52px;font-size:28px;letter-spacing:-.046em}
+header b{display:flex;align-items:center;gap:12px;font-weight:550}
+header span,footer,small{font-size:20px;letter-spacing:.006em;font-weight:450}
+header span,footer,.sub{color:#bdbdc9}
+header svg{width:40px}
+h1,h2,h3,p{margin:0}
+h1{font-size:159px;letter-spacing:-.085em;font-weight:405;line-height:1.04;margin:70px 0 27px}
+h2{font-size:63px;letter-spacing:-.063em;font-weight:435;line-height:1.07}
+h3{font-size:34px;letter-spacing:-.042em;font-weight:490;line-height:1.15}
+.intro{font-size:36px;letter-spacing:-.037em;line-height:1.18;color:#ceced9;max-width:645px}
+.device{position:absolute;border:2px solid #fff3;border-radius:57px;box-shadow:0 30px 76px #0008,0 0 0 7px #202024,0 0 0 8px #ffffff3b;overflow:hidden;background:#09090d}
+.device img{display:block;width:100%}
+.main{width:458px;top:200px;right:126px}
+.ambient{position:absolute;z-index:-1;top:80px;right:-267px;width:1110px;opacity:.62;transform:rotate(-28deg);filter:blur(82px)}
+.prism{width:100%;aspect-ratio:1;display:block;position:relative;isolation:isolate}
+.prism:before,.prism>span{content:'';position:absolute;inset:0;background:var(--orb) center/contain no-repeat}
+.prism:before{z-index:-1;filter:blur(30px);opacity:.72}
+.prism>span{filter:blur(4px)}
+.rules{width:650px;margin-top:91px}
+.rule{border-top:1px solid #ffffff33;padding:29px 0 38px;display:grid;grid-template-columns:76px 1fr}
+.rule p{font-size:25px;color:#bdbdc9;margin-top:13px;letter-spacing:-.018em;max-width:553px}
+.rule>span{font-size:24px;line-height:1.5;color:#ffbcab}
+.figures{position:absolute;top:1294px;width:1280px;border-top:1px solid #ffffff33;padding-top:40px}
+.figures>h3{margin-bottom:28px}
+.figures .row{gap:18px}
+.sample{flex:1;min-width:0}
+.sample .prism{width:158px;margin:6px auto 26px}
+.sample .prism:before{filter:blur(20px);opacity:.66}
+.sample .prism>span{filter:blur(2px)}
+.sample p{font-size:23px;text-align:center;letter-spacing:-.015em}
+footer{position:absolute;bottom:44px;left:80px;right:80px;padding-top:21px;border-top:1px solid #ffffff26}
+.paper{background:#f3f2ee;color:#17171c}
+.paper header span,.paper footer,.paper small,.paper .sub{color:#565662}
+.paper footer{border-color:#0002}
+.paper h2{font-size:84px;letter-spacing:-.065em;margin:65px 0 50px}
+.paper .pair{align-items:start;gap:56px}
+.half{width:612px;min-width:0}
+.paper h3{font-size:35px;letter-spacing:-.043em}
+.paper p{font-size:24px;line-height:1.36}
+.paper .sub{margin:15px 0 22px}
+.type{padding:16px 0;border-bottom:1px solid #0002}
+.type span{min-width:150px;text-align:right;font-size:21px;font-weight:450;color:#575663}
+.type b{line-height:1.13}
+.a{font-size:72px;letter-spacing:-.066em;font-weight:415}
+.b{font-size:50px;letter-spacing:-.063em;font-weight:370}
+.c{font-size:46px;letter-spacing:-.048em;font-weight:435}
+.d{font-size:25px;letter-spacing:-.016em;font-weight:440}
+.e{font-size:21px;letter-spacing:-.018em;font-weight:440}
+.ruler{padding:0 31px;display:grid;grid-template-columns:1fr 19px 1fr;margin-top:6px}
+.ruler span{font-size:21px;font-weight:500;text-align:center;color:#535360}
+.ruler span:nth-child(2){color:#a73d28}
+.crop{height:317px;overflow:hidden;border-radius:24px;margin:9px 0 18px;background:#09090d;position:relative}
+.crop img{width:100%;display:block;position:relative;top:-69.8%}
+.crop:after{position:absolute;content:'';inset:0;background:linear-gradient(to right,#ff9d7930 5.128%,#ffad91 5.128%,#ffad91 5.32%,transparent 5.32% 48.32%,#ffad91 48.32% 48.52%,#ff9d7930 48.52% 51.48%,#ffad91 51.48% 51.68%,transparent 51.68% 94.68%,#ffad91 94.68% 94.87%,#ff9d7930 94.87%)}
+.lower{border-top:1px solid #0003;padding-top:38px;margin-top:42px}
+.steps{display:flex;gap:16px;margin:23px 0 32px}
+.steps>div{width:416px}
+.light{position:relative;border-radius:26px;overflow:hidden;background:#14121c;height:198px;margin-bottom:17px;isolation:isolate}
+.light:before{content:'';position:absolute;inset:0;background:var(--field) center/cover;z-index:-1}
+.shaded:before{background-image:linear-gradient(99deg,#0e0a1dad,#120b2485 54%,transparent 79%),var(--field)}
+.light b{display:block;padding:24px 25px;font-weight:420;color:white;line-height:1.08;letter-spacing:-.048em;font-size:34px}
+.light em{display:block;padding:20px 0 0 25px;font-style:normal;color:white;font-size:17px}
+.light i{position:absolute;right:26px;bottom:24px;border-radius:50%;background:white;width:58px;height:58px;display:grid;place-items:center;font-size:18px;font-style:normal}
+.steps p{color:#505059;font-size:22px;margin-top:7px;padding-right:20px}
+.steps strong{font-weight:520;letter-spacing:-.03em}
+.pal{display:flex;gap:15px;margin:25px 0}
+.pal>div{flex:1}
+.pal i{height:76px;display:block;margin-bottom:10px;border-radius:17px;box-shadow:inset 0 0 0 1px #0001}
+.pal small{display:block;font-variant-numeric:tabular-nums}
+.pal b{font-size:22px;font-weight:500}
+
+h1,h2,h3,.a,.c{font-family:Manrope,sans-serif;font-weight:515;letter-spacing:-.054em}
+h1{font-size:148px;line-height:1.12}
+.c{letter-spacing:-.044em}
+.rules{margin-top:69px}
+.rule{padding:26px 0 30px}
+.ruler{margin-top:30px}
+.crop{height:314px}
+.crop img{top:-486px}
+.paper .sub{max-width:589px}
+.page:first-child:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#09090d 30%,#09090d88 51%,transparent 65%);z-index:-1}
+.lower+.lower{margin-top:30px;padding-top:28px}
+.pal{margin-top:18px}
+</style>
+<section class="page">
+<header><b>Невидимка</b><span>Мобильный интерфейс &nbsp; / &nbsp; 01</span></header>
+<div class="ambient"></div>
+<h1>Спектр</h1>
+<p class="intro">Как показать задачу, время и путь к цели на одном экране.</p>
+<div class="device main"><img src="today.png" alt="Сегодня"></div>
+<div class="rules">
+<div class="rule"><span>01</span><div><h3>Сначала действие</h3><p>Название задачи стоит на тёмной стороне карточки. Яркий изгиб ведёт взгляд к белой кнопке запуска.</p></div></div>
+<div class="rule"><span>02</span><div><h3>Затем сравнение</h3><p>Каждый столбец показывает минуты фокуса за день. Сумма за неделю стоит над графиком. Нажатие открывает точные значения.</p></div></div>
+<div class="rule"><span>03</span><div><h3>Длинная дистанция</h3><p>Одно деление кольца — один день. Цветом отмечены 24 дня из 90. Число в центре дублирует результат.</p></div></div>
+</div>
+<div class="figures"><h3>Пять состояний для дневника</h3><div class="row" id="samples"></div></div>
+<footer><span>Спектр &nbsp; / &nbsp; Логика экрана</span><span>Демонстрационные данные</span></footer>
+</section>
+<section class="page paper">
+<header><b>Невидимка</b><span>Мобильный интерфейс &nbsp; / &nbsp; 02</span></header>
+<h2>Типографика и свет</h2>
+<div class="pair">
+<div class="half">
+<h3>Manrope + Onest</h3>
+<p class="sub">Заголовки набраны Manrope. В подписях и счётчиках — Onest с цифрами равной ширины.</p>
+<div class="row type"><b class="a">Сегодня</b><span>46 / 52 · 515</span></div>
+<div class="row type"><b class="b">4 ч 35 м</b><span>31 / 35 · 370</span></div>
+<div class="row type"><b class="c">План на неделю</b><span>29 / 34 · 515</span></div>
+<div class="row type"><b class="d">Погулять в парке</b><span>16 / 20 · 440</span></div>
+<div class="row type"><b class="e">Фокус за 7 дней</b><span>13 / 16 · 440</span></div>
+</div>
+<div class="half">
+<h3>Две колонки</h3>
+<p class="sub">Экран шириной 390 px. Поля по 20 px, между карточками 12 px. Радиус внешнего угла — 24 px.</p>
+<div class="ruler"><span>169</span><span>12</span><span>169</span></div>
+<div class="crop"><img src="today.png" alt="Разметка двух колонок инфографики"></div>
+<p>Заголовок и задача занимают всю ширину. Две метрики делят следующую строку поровну.</p>
+</div>
+</div>
+<div class="lower">
+<h3>Как устроен градиент</h3>
+<div class="steps">
+<div><div class="light"></div><strong>01 &nbsp; Цвет</strong><p>Изогнутые полосы света перетекают из фиолетового в коралловый.</p></div>
+<div><div class="light shaded"></div><strong>02 &nbsp; Контраст</strong><p>Слева поверх цвета лежит тёмный полупрозрачный слой. Блик остаётся справа.</p></div>
+<div><div class="light shaded"><em>Главное дело</em><b>Составить план<br>на неделю</b><i>▶</i></div><strong>03 &nbsp; Действие</strong><p>Кнопка стоит на одной линии с задачей. Вся строка названия открывает редактор.</p></div>
+</div>
+</div>
+<div class="lower">
+<h3>Основные цвета</h3>
+<div class="pal"></div>
+</div>
+<footer><span>Размер / интерлиньяж в px &nbsp; · &nbsp; Насыщенность шрифта</span><span>Масштаб для экрана 390 × 844</span></footer>
+</section>
+<script>
+/*LIGHT*/
+const q=s=>document.querySelector(s);
+q('.ambient').innerHTML=spectrum.orb(0,900);
+q('#samples').innerHTML=['Собранно','Спокойно','Легко','Радостно','Энергично'].map((s,i)=>'<div class="sample">'+spectrum.orb(i,360)+'<p>'+s+'</p></div>').join('');
+document.querySelectorAll('.light').forEach(el=>spectrum.paint(el,0,740));
+q('.pal').innerHTML=['09090D','F8F8FC','AAAAB5','3467CC','D64285','FC7240','FFE6A6'].map((c,i)=>'<div><i style="background:#'+c+'"></i><b>'+['Фон','Текст','Подписи','Фокус','Путь','Свет','Блик'][i]+'</b><small>#'+c+'</small></div>').join('');
+document.querySelectorAll('header b').forEach(el=>el.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.45">'+Array.from({length:7},(_,i)=>'<ellipse cx="16" cy="16" rx="6.6" ry="14" transform="rotate('+i*180/7+' 16 16)"/>').join('')+'</svg>'));
+</script></html>

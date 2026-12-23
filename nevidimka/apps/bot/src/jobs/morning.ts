@@ -60,7 +60,7 @@ async function sendMorningPing(
     await bot.api.sendMessage(chatId, msg.text, { reply_markup: msg.keyboard });
     const session = await readSession(user.telegramId);
     session.userId = user.id;
-    session.awaiting = undefined;
+    session.awaiting = msg.awaitingManualTask ? { kind: "manual_task", planId: plan.id } : undefined;
     await writeSession(user.telegramId, session);
     return;
   }

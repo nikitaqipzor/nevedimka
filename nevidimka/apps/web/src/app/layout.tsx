@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { AuthProvider } from "@/components/AuthProvider";
 import { BottomNav } from "@/components/BottomNav";
+import { NorthAppearance } from "@/components/NorthAppearance";
 import "./globals.css";
+import "./north.css";
 
 export const metadata: Metadata = {
   title: "Невидимка",
@@ -39,21 +41,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
      */
     <html lang="ru" suppressHydrationWarning>
       <body className="font-sans antialiased">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
-        <Script id="sw-register" strategy="afterInteractive">
+        {!process.env.REELS_LOCAL_ONLY && <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />}
+        {!process.env.REELS_PILOT_ORIGIN && <Script id="sw-register" strategy="afterInteractive">
           {`
             if ('serviceWorker' in navigator) {
-              window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js').catch(() => {});
-              });
+              navigator.serviceWorker.register('/sw.js').catch(() => {});
             }
           `}
-        </Script>
+        </Script>}
         <AuthProvider>
-          <main className="mx-auto min-h-dvh max-w-md pb-20">{children}</main>
-          <div className="mx-auto max-w-md">
-            <BottomNav />
-          </div>
+          {process.env.REELS_PILOT_ORIGIN ? (
+            <main className="mx-auto min-h-dvh max-w-md pb-20">{children}</main>
+          ) : (
+            <NorthAppearance>
+              <main className="mx-auto max-w-md">{children}</main>
+              <BottomNav />
+            </NorthAppearance>
+          )}
         </AuthProvider>
       </body>
     </html>

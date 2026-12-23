@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/apiClient";
 import { Eyebrow, GhostButton, Panel, PrimaryButton } from "@/components/ui";
 
@@ -40,6 +40,14 @@ export default function OnboardingPage() {
   const [directions, setDirections] = useState<string[]>([]);
   const [customDirection, setCustomDirection] = useState("");
   const [draft, setDraft] = useState<MissionDraft | null>(null);
+  const [draftSource, setDraftSource] = useState<"ai" | "manual">("ai");
+  const [aiConfigured, setAiConfigured] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ aiConfigured: boolean }>("/api/path")
+      .then(data => setAiConfigured(data.aiConfigured))
+      .catch(() => setAiConfigured(false));
+  }, []);
 
   function toggleDirection(name: string) {
     setDirections((prev) =>
@@ -64,6 +72,7 @@ export default function OnboardingPage() {
         body: JSON.stringify({ action: "draft_mission", goalText, programLength, directions }),
       });
       setDraft(res.draft);
+      setDraftSource("ai");
       setStep("review");
     } catch (err) {
       setError(
@@ -72,6 +81,18 @@ export default function OnboardingPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function startManualDraft() {
+    setError(null);
+    setDraftSource("manual");
+    setDraft({
+      title: goalText.trim(),
+      description: "",
+      directions,
+      milestones: [{ title: "", targetDay: 7 }],
+    });
+    setStep("review");
   }
 
   /** Persists the confirmed mission — the equivalent of the bot's "Принять". */
@@ -120,8 +141,8 @@ export default function OnboardingPage() {
         <div className="mt-6 space-y-4">
           <Panel>
             <p className="text-sm leading-relaxed text-ink">
-              Система на {programLength} дней: каждый день один главный шаг, доказательство
-              результата и короткий разбор. Ничего нового, пока не закрыто начатое.
+              Начни с одной цели на первую неделю. Утром выбирай главный шаг, вечером записывай результат.
+              Через семь дней посмотри в аналитике, что удалось.
             </p>
           </Panel>
           <Panel>
@@ -171,8 +192,7 @@ export default function OnboardingPage() {
           <Panel>
             <div className="text-xs text-ink-dim">Одна главная цель</div>
             <p className="mt-1 text-xs text-ink-faint">
-              Одна, не список. AI-стратег превратит её в миссию и этапы — формулировку потом можно
-              поправить.
+              Какой результат хочешь получить? Позже формулировку можно изменить.
             </p>
             <textarea
               value={goalText}
@@ -195,6 +215,7 @@ export default function OnboardingPage() {
         <div className="mt-6 space-y-4">
           <Panel>
             <div className="text-xs text-ink-dim">Срок</div>
+            <p className="mt-2 text-sm text-ink-dim">Это срок всей программы. Первые итоги можно подвести через неделю.</p>
             <div className="mt-3 flex gap-2">
               {([180, 365] as const).map((len) => (
                 <button
@@ -259,10 +280,15 @@ export default function OnboardingPage() {
 
           {error && <div className="text-xs text-warn">{error}</div>}
 
-          <div className="flex gap-2">
-            <PrimaryButton disabled={busy || directions.length === 0} onClick={requestDraft}>
+          <div className="flex flex-wrap gap-2">
+            {aiConfigured && <PrimaryButton disabled={busy || directions.length === 0} onClick={requestDraft}>
               {busy ? "Формулирую…" : "Сформулировать миссию"}
-            </PrimaryButton>
+            </PrimaryButton>}
+            {aiConfigured ? <GhostButton disabled={busy || directions.length === 0} onClick={startManualDraft}>
+              Составить вручную
+            </GhostButton> : <PrimaryButton disabled={busy || directions.length === 0} onClick={startManualDraft}>
+              Составить вручную
+            </PrimaryButton>}
             <GhostButton onClick={() => setStep("length")}>Назад</GhostButton>
           </div>
         </div>
@@ -271,8 +297,9 @@ export default function OnboardingPage() {
       {step === "review" && draft && (
         <div className="mt-6 space-y-4">
           <p className="text-xs text-ink-faint">
-            Это предложение AI-стратега. Ничего ещё не сохранено — поправь, если формулировка не
-            твоя.
+            {draftSource === "ai"
+              ? "Проверь предложение AI-стратега перед запуском."
+              : "Укажи первый этап и день, к которому хочешь его завершить."}
           </p>
 
           <Panel>
@@ -283,6 +310,8 @@ export default function OnboardingPage() {
               className="mt-2 w-full rounded-sm border border-line bg-panel-raised p-2.5 text-sm text-ink"
             />
             <textarea
+              aria-label="Описание миссии"
+              placeholder="Почему это важно для тебя (необязательно)"
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               rows={3}
@@ -291,24 +320,27 @@ export default function OnboardingPage() {
           </Panel>
 
           <Panel>
-            <div className="text-xs text-ink-dim">Этапы</div>
+            <div className="text-xs text-ink-dim">Этапы · день и результат</div>
             <div className="mt-2 space-y-2">
               {draft.milestones.map((m, i) => (
                 <div key={i} className="flex gap-2">
                   <input
                     type="number"
+                    aria-label={`День этапа ${i + 1}`}
                     min={1}
                     max={programLength}
                     value={m.targetDay}
                     onChange={(e) =>
                       updateDraftMilestone(i, { targetDay: Number(e.target.value) })
                     }
-                    className="w-20 rounded-sm border border-line bg-panel-raised p-2 font-mono text-sm text-ink"
+                    className="w-20 shrink-0 rounded-sm border border-line bg-panel-raised p-2 font-mono text-sm text-ink"
                   />
                   <input
                     value={m.title}
+                    aria-label={`Название этапа ${i + 1}`}
+                    placeholder="Что будет готово?"
                     onChange={(e) => updateDraftMilestone(i, { title: e.target.value })}
-                    className="flex-1 rounded-sm border border-line bg-panel-raised p-2 text-sm text-ink"
+                    className="min-w-0 flex-1 rounded-sm border border-line bg-panel-raised p-2 text-sm text-ink"
                   />
                   <GhostButton
                     onClick={() =>
@@ -349,7 +381,7 @@ export default function OnboardingPage() {
           {error && <div className="text-xs text-warn">{error}</div>}
 
           <div className="flex gap-2">
-            <PrimaryButton disabled={busy} onClick={accept}>
+            <PrimaryButton disabled={busy || !draft.title.trim() || !draft.milestones.length || draft.milestones.some((m) => !m.title.trim())} onClick={accept}>
               {busy ? "Сохраняю…" : "Принять и запустить"}
             </PrimaryButton>
             <GhostButton disabled={busy} onClick={() => setStep("directions")}>

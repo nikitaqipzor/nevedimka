@@ -9,7 +9,10 @@ export type AwaitingState =
   | { kind: "onboarding_commitment" }
   | { kind: "onboarding_goal" }
   | { kind: "onboarding_directions"; selected: string[] }
+  | { kind: "onboarding_milestone_title"; directions: string[] }
+  | { kind: "onboarding_milestone_day"; directions: string[]; title: string }
   | { kind: "checkin"; planId: string }
+  | { kind: "manual_task"; planId: string }
   | { kind: "report"; taskId: string }
   | { kind: "idea" }
   | { kind: "evening_review" }

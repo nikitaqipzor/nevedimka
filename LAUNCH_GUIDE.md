@@ -27,9 +27,9 @@ ID. Это `OWNER_TELEGRAM_ID`. **Не пропускайте этот шаг** 
 будет отвечать вообще любому, кто его найдёт (см. `AUDIT_REPORT.md`, раздел
 про контроль доступа).
 
-### 3. Ключ Anthropic API
-На [console.anthropic.com](https://console.anthropic.com) → API Keys →
-Create Key. Это `ANTHROPIC_API_KEY`.
+### 3. Ключ OpenAI для текстовых AI-ролей
+
+Создайте ключ проекта в [OpenAI Platform](https://platform.openai.com/api-keys) и задайте `OPENAI_API_KEY`. Модель по умолчанию — `gpt-4.1-mini`.
 
 ### 4. База данных Postgres — один из трёх вариантов
 
@@ -61,16 +61,17 @@ brew install postgresql@16 && createdb nevidimka
 ```bash
 unzip nevidimka-release1-2-3-4.zip
 cd nevidimka
-npm install
+npm ci
 cp .env.example .env
 ```
 
-Откройте `.env` и заполните четыре значения из Шага 0:
+Откройте `.env` и заполните параметры подключения:
 
 ```
 TELEGRAM_BOT_TOKEN=<токен от BotFather>
 OWNER_TELEGRAM_ID=<ваш ID от @userinfobot>
-ANTHROPIC_API_KEY=<ключ Anthropic>
+OPENAI_API_KEY=<ключ OpenAI для текстовых AI-ролей>
+AI_MODEL=gpt-4.1-mini
 DATABASE_URL=<connection string из Шага 0.4>
 JWT_SECRET=<любая случайная строка — можно сгенерировать: openssl rand -hex 32>
 ```
@@ -81,16 +82,16 @@ JWT_SECRET=<любая случайная строка — можно сгене
 ## Шаг 2 — Применить миграции
 
 ```bash
-npm run db:migrate
+node --env-file=.env --import tsx packages/db/src/migrate.ts
 ```
 
-Должно вывести пять строк `apply 00X_....sql` и `Migrations up to date.`
+Команда применит отсутствующие SQL-миграции и выведет `Migrations up to date.`
 Если ошибка про доступ/пароль — перепроверьте `DATABASE_URL`.
 
 ## Шаг 3 — Запустить бота
 
 ```bash
-npm run dev:bot
+node --env-file=.env --import tsx apps/bot/src/index.ts
 ```
 
 Вывод должен закончиться строкой вида
@@ -111,7 +112,7 @@ Telegram. Оставьте это в терминале открытым.
 Пройдите онбординг: День 0 → договор с собой (напишите пару честных
 предложений) → главная цель → длительность пути (180 или 365) →
 направления. На последнем шаге AI-стратег сформулирует миссию и этапы —
-это первый настоящий вызов Claude в этом сеансе.
+это первый вызов OpenAI Responses API в этом сеансе.
 
 После онбординга внизу чата появится постоянная клавиатура с кнопками
 (`/today`, `/idea`, `/evening`, `/post`, `/video`, `/settings`) — не нужно
@@ -155,7 +156,7 @@ Telegram. Оставьте это в терминале открытым.
 ```
 TELEGRAM_CHANNEL_ID=<@username или -100...>
 ```
-Перезапустите бота (`Ctrl+C`, затем снова `npm run dev:bot`), затем:
+Остановите бота через `Ctrl+C`, повторите команду из шага 3, затем:
 ```
 /post
 ```
@@ -169,7 +170,7 @@ TELEGRAM_CHANNEL_ID=<@username или -100...>
 ```bash
 # в новом терминале
 sudo apt install ffmpeg   # или brew install ffmpeg на macOS
-npm run --workspace=apps/worker dev
+node --env-file=.env --import tsx apps/worker/src/index.ts
 ```
 Оставьте воркер работать в этом терминале. В боте:
 ```
@@ -198,7 +199,7 @@ npm run --workspace=apps/worker dev
 
 ```bash
 # в новом терминале
-npm run --workspace=apps/web dev
+node --env-file=.env node_modules/next/dist/bin/next dev apps/web
 # в ещё одном терминале — быстрый HTTPS-туннель, например:
 npx ngrok http 3000
 ```
@@ -210,7 +211,7 @@ HTTPS-адрес. В чате с ботом появится кнопка мен
 «Карта навыков», «Дневник», «Идеи».
 
 Без Telegram можно посмотреть и в обычном браузере на `http://localhost:3000`
-— сработает dev-заглушка авторизации на `OWNER_TELEGRAM_ID`.
+при заданных `OWNER_TELEGRAM_ID` и `ALLOW_DEV_AUTH=true` в локальном окружении.
 
 ---
 
@@ -241,11 +242,10 @@ Mini App (`http://localhost:3000`) вместе, с `restart: unless-stopped`.
 
 ## Если что-то не заработало
 
-- **Бот не отвечает** — проверьте, что терминал с `npm run dev:bot` не
+- **Бот не отвечает** — проверьте, что терминал с командой из шага 3 не
   выдал ошибку при старте, и что `OWNER_TELEGRAM_ID` в `.env` совпадает с
   тем, что ответил @userinfobot (без пробелов и `@`).
-- **AI не отвечает / ошибка про ANTHROPIC_API_KEY** — ключ не вписан или
-  на счету Anthropic нет доступных кредитов.
+- **AI не отвечает** — проверьте `OPENAI_API_KEY`, доступ проекта OpenAI к модели и доступный баланс. Старое значение `AI_MODEL=claude-…` автоматически использует модель OpenAI по умолчанию.
 - **Ошибка миграций про пароль/доступ** — `DATABASE_URL` неверный или база
   ещё не создана.
 - **Видео не обрабатывается** — воркер (`apps/worker`) должен быть

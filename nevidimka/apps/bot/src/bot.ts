@@ -138,6 +138,10 @@ export function createBot(token: string, options?: { apiRoot?: string }): Bot<Bo
     await ctx.answerCallbackQuery();
     await onboarding.handleDirectionsDone(ctx);
   });
+  bot.callbackQuery("onboarding:dir_manual", async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await onboarding.handleDirectionsDone(ctx, true);
+  });
   bot.callbackQuery("onboarding:mission_accept", async (ctx) => {
     await ctx.answerCallbackQuery();
     await onboarding.handleMissionAccept(ctx);
@@ -158,9 +162,17 @@ export function createBot(token: string, options?: { apiRoot?: string }): Bot<Bo
     await ctx.answerCallbackQuery();
     await coach.handleCoachRequest(ctx, ctx.match[1]);
   });
+  bot.callbackQuery(/^report:progress:(0|25|50|75|100):([\w-]+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await report.handleReportProgress(ctx, ctx.match[2], Number(ctx.match[1]));
+  });
   bot.callbackQuery(/^report:(.+)$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     await report.handleReportRequest(ctx, ctx.match[1]);
+  });
+  bot.callbackQuery(/^today:manual:(type|use):([\w-]+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await today.handleManualTaskRequest(ctx, ctx.match[2], ctx.match[1] === "use");
   });
   bot.callbackQuery(/^task:postpone:(.+)$/, async (ctx) => {
     await ctx.answerCallbackQuery();
@@ -179,7 +191,11 @@ export function createBot(token: string, options?: { apiRoot?: string }): Bot<Bo
     const step = ctx.match[1] as "gentle" | "structured" | "short" | "original" | "custom";
     await content.handlePostPick(ctx, step, ctx.match[2]);
   });
-  bot.callbackQuery(/^post:publish:(.+)$/, async (ctx) => {
+  bot.callbackQuery(/^post:check:([\da-f-]{36})$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await content.handlePostRetryPrivacy(ctx, ctx.match[1]);
+  });
+  bot.callbackQuery(/^post:publish:([\da-f-]{36})$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     await content.handlePostPublish(ctx, ctx.match[1]);
   });
@@ -216,8 +232,15 @@ export function createBot(token: string, options?: { apiRoot?: string }): Bot<Bo
       case "onboarding_directions":
         await ctx.reply("Выбери направления кнопками выше, затем «Готово».");
         return;
+      case "onboarding_milestone_title":
+      case "onboarding_milestone_day":
+        await onboarding.handleManualMilestoneText(ctx, text);
+        return;
       case "checkin":
         await today.handleCheckInText(ctx, text);
+        return;
+      case "manual_task":
+        await today.handleManualTaskText(ctx, text);
         return;
       case "report":
         await report.handleReportText(ctx, text);

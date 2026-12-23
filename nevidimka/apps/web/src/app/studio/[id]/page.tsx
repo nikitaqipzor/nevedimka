@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import type { ContentDraft, ContentVersion, Publication } from "@nevidimka/shared-types";
 import { ApiError, apiFetch } from "@/lib/apiClient";
 import { Eyebrow, GhostButton, Panel, PrimaryButton } from "@/components/ui";
+import { SocialPublishing } from "@/components/SocialPublishing";
+import { PhotoForX } from "@/components/PhotoForX";
 
 interface DetailResponse {
   draft: ContentDraft;
@@ -39,32 +41,36 @@ export default function StudioDraftPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
 
-  async function finalize(text: string) {
+  async function review(request: { action: "finalize"; text: string } | { action: "retry_privacy"; versionId: string }) {
     setBusy(true);
     setError(null);
     try {
       await apiFetch(`/api/content/${params.id}`, {
         method: "POST",
-        body: JSON.stringify({ action: "finalize", text }),
+        body: JSON.stringify(request),
       });
       await load();
       setShowCustom(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось проверить приватность.");
+      await load().catch(() => {});
     } finally {
       setBusy(false);
     }
   }
 
-  async function publish() {
+  async function publish(versionId: string) {
     setBusy(true);
     setError(null);
     try {
       await apiFetch(`/api/content/${params.id}`, {
         method: "POST",
-        body: JSON.stringify({ action: "publish" }),
+        body: JSON.stringify({ action: "publish", versionId }),
       });
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Не удалось опубликовать");
+      await load().catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -78,6 +84,9 @@ export default function StudioDraftPage() {
         body: JSON.stringify({ action: "cancel" }),
       });
       router.push("/studio");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось отменить публикацию.");
+      await load().catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -87,11 +96,14 @@ export default function StudioDraftPage() {
 
   const { draft, versions } = data;
   const finalVersion = versions.find((v) => v.id === draft.chosenVersionId);
+  const reviewComplete = Array.isArray(finalVersion?.privacyFlags);
+  const canReview = draft.status === "ready_for_review";
   const candidateVersions = versions.filter((v) => v.step !== "final");
 
   return (
     <div className="px-5 pt-6">
       <Eyebrow>Студия · {draft.status === "published" ? "опубликовано" : "черновик"}</Eyebrow>
+      {error && <div role="alert" className="mt-4 text-xs text-warn">{error}</div>}
 
       {draft.status === "published" && (
         <Panel className="mt-4">
@@ -108,7 +120,7 @@ export default function StudioDraftPage() {
         </Panel>
       )}
 
-      {!finalVersion && draft.status === "ready_for_review" && (
+      {canReview && !reviewComplete && (
         <div className="mt-4 space-y-2">
           {candidateVersions.map((v) => (
             <Panel key={v.id}>
@@ -117,7 +129,7 @@ export default function StudioDraftPage() {
               <PrimaryButton
                 className="mt-3"
                 disabled={busy}
-                onClick={() => finalize(v.text)}
+                onClick={() => review({ action: "finalize", text: v.text })}
               >
                 Выбрать эту версию
               </PrimaryButton>
@@ -139,7 +151,7 @@ export default function StudioDraftPage() {
               <PrimaryButton
                 className="mt-2"
                 disabled={busy || !customText.trim()}
-                onClick={() => finalize(customText)}
+                onClick={() => review({ action: "finalize", text: customText })}
               >
                 Выбрать
               </PrimaryButton>
@@ -170,17 +182,34 @@ export default function StudioDraftPage() {
             </Panel>
           )}
 
-          {error && <div className="text-xs text-warn">{error}</div>}
-
-          <div className="flex gap-2">
-            <PrimaryButton disabled={busy} onClick={publish}>
-              {busy ? "Публикую…" : "Опубликовать"}
-            </PrimaryButton>
-            <GhostButton disabled={busy} onClick={cancel}>
-              Отмена
-            </GhostButton>
-          </div>
+          {canReview && (
+            <div className="flex flex-wrap gap-2">
+              {!reviewComplete && (
+                <GhostButton disabled={busy} onClick={() => review({ action: "retry_privacy", versionId: finalVersion.id })}>
+                  Проверить ещё раз
+                </GhostButton>
+              )}
+              <PrimaryButton disabled={busy || !reviewComplete} onClick={() => publish(finalVersion.id)}>
+                Опубликовать
+              </PrimaryButton>
+              <GhostButton disabled={busy} onClick={cancel}>
+                Отмена
+              </GhostButton>
+            </div>
+          )}
+          {draft.status === "publishing" && (
+            <div role="status" className="text-xs text-ink-dim">Ожидаем подтверждение отправки. Проверьте канал.</div>
+          )}
         </div>
+      )}
+      {finalVersion && reviewComplete && draft.status !== "failed" && (
+        <>
+          <details className="mt-4 rounded-md border border-line bg-panel">
+            <summary className="cursor-pointer px-4 py-3 text-sm text-ink">Фото и подпись для X</summary>
+            <PhotoForX key={finalVersion.id} initialCaption={finalVersion.text} />
+          </details>
+          <SocialPublishing key={draft.id} kind="text" id={draft.id} sourceState={`${finalVersion.id}:${draft.status}`} />
+        </>
       )}
     </div>
   );

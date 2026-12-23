@@ -1,11 +1,14 @@
 import "dotenv/config";
 import express from "express";
 import cron from "node-cron";
+import { fileURLToPath } from "node:url";
 import { webhookCallback } from "grammy";
 import { createLogger } from "@nevidimka/logger";
 import { createBot, registerBotCommands } from "./bot.js";
 import { runMorningReminderJob } from "./jobs/morning.js";
 import { runEveningReminderJob } from "./jobs/evening.js";
+import { runCapsuleJob } from "./jobs/capsules.js";
+import { configureSessionStorage } from "./session.js";
 
 const log = createLogger("bot");
 
@@ -14,7 +17,10 @@ if (!token) {
   throw new Error("TELEGRAM_BOT_TOKEN is not set");
 }
 
-const bot = createBot(token);
+configureSessionStorage(
+  process.env.BOT_SESSION_STORAGE_ROOT?.trim() || fileURLToPath(new URL("../storage/sessions", import.meta.url))
+);
+const bot = createBot(token, { apiRoot: process.env.TELEGRAM_API_BASE_URL?.trim() || undefined });
 
 // Hourly reminder jobs (PROJECT_SPEC.md sections 4.2 / 4.4). Each job calls
 // listUsersForReminder() itself and evaluates "is it this user's local
@@ -26,6 +32,10 @@ cron.schedule("0 * * * *", () => {
 cron.schedule("0 * * * *", () => {
   runEveningReminderJob(bot).catch((err) => log.error({ err }, "evening reminder job failed"));
 });
+
+cron.schedule("* * * * *", () => {
+  return runCapsuleJob(bot).catch(() => log.error("capsule job failed"));
+}, { noOverlap: true });
 
 const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL;
 const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;

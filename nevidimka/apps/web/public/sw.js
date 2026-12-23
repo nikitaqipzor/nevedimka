@@ -1,5 +1,6 @@
-const CACHE_NAME = "nevidimka-shell-v2";
-const SHELL_URLS = ["/today", "/manifest.json", "/icons/icon-192.png"];
+const CACHE_NAME = "nevidimka-shell-v3";
+const OFFLINE_URL = "/offline.html";
+const SHELL_URLS = [OFFLINE_URL, "/manifest.json", "/icons/icon-192.png"];
 
 /**
  * The ONLY API response allowed into the cache.
@@ -26,14 +27,14 @@ function isCacheableApiRequest(url) {
   );
 }
 
-/** Page navigations we keep an offline copy of — the Today screen only. */
-function isCacheableNavigation(request, url) {
-  return request.mode === "navigate" && (url.pathname === "/today" || url.pathname === "/");
+/** Fall back to a public document when a page navigation cannot reach the server. */
+function isAppNavigation(request, url) {
+  return request.mode === "navigate" && !url.pathname.startsWith("/api/");
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)).catch(() => undefined)
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS))
   );
   self.skipWaiting();
 });
@@ -42,13 +43,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("nevidimka-shell-") && k !== CACHE_NAME).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
-// Network-first, falling back to the last cached copy when offline — but
-// only for the Today screen, its API payload, and the static shell. Never
+// Network-first for pages, the Today API and the static shell. The public
+// offline page lets a cold launch recover without showing private data. Never
 // caches POST/PUT/DELETE (mutations, including the publish-confirmation
 // flow, must never be served from a stale cache) and never caches any other
 // API response (see CACHEABLE_API_PATHS above).
@@ -62,9 +63,12 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isApi = url.pathname.startsWith("/api/");
-  const mayCache = isApi
-    ? isCacheableApiRequest(url)
-    : isCacheableNavigation(request, url) || SHELL_URLS.includes(url.pathname);
+  if (isAppNavigation(request, url)) {
+    event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) ?? Response.error()));
+    return;
+  }
+
+  const mayCache = isApi ? isCacheableApiRequest(url) : SHELL_URLS.includes(url.pathname);
 
   if (!mayCache) {
     // Still serve it, just never store it. Falling through without calling
@@ -85,14 +89,7 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() =>
-        caches.match(request).then((cached) => {
-          if (cached) return cached;
-          // An offline navigation with nothing cached for that exact URL
-          // still gets the Today shell; an offline API call must NOT be
-          // answered with an HTML page, so it fails as a network error and
-          // the page renders its own offline state.
-          return isApi ? Response.error() : caches.match("/today");
-        })
+        caches.match(request).then((cached) => cached ?? Response.error())
       )
   );
 });

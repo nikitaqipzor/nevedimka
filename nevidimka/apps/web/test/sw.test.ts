@@ -236,6 +236,19 @@ test("an offline API call with nothing cached fails as a network error, not as H
   assert.equal(response!.type, "error", "must be a network error response");
 });
 
+test("an offline navigation opens a public offline page before mounting authentication", async () => {
+  const sw = loadServiceWorker({ network: offline });
+  sw.stores.set("shell", new Map([
+    ["/today", new Response("cached application shell")],
+    ["/offline.html", new Response("offline screen")],
+  ]));
+  const navigation = req("/today");
+  Object.defineProperty(navigation, "mode", { value: "navigate" });
+
+  const { response } = await sw.dispatchFetch(navigation);
+  assert.equal(await response?.text(), "offline screen");
+});
+
 // --- method and origin scoping -------------------------------------------
 
 test("never caches a mutation, even to an allow-listed path", async () => {

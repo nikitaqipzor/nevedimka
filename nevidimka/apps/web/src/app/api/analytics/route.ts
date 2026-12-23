@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAnalyticsSummary } from "@nevidimka/db";
 import { requireSession } from "@/lib/session";
+import { isAiConfigured } from "@/lib/aiAvailability";
 
 const ALLOWED_PERIODS = [7, 30, 180] as const;
 
@@ -14,5 +15,5 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     : 7;
 
   const summary = await getAnalyticsSummary(session.userId, days);
-  return NextResponse.json({ summary, availablePeriods: ALLOWED_PERIODS });
+  return NextResponse.json({ summary, availablePeriods: ALLOWED_PERIODS, aiConfigured: isAiConfigured() });
 }

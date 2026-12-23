@@ -9,9 +9,11 @@ export interface MockTelegramCall {
 export function startMockTelegram(): Promise<{
   url: string;
   calls: MockTelegramCall[];
+  failNextChannelMessage: (channelId: string) => void;
   close: () => Promise<void>;
 }> {
   const calls: MockTelegramCall[] = [];
+  let rejectedChannelId: string | undefined;
 
   const server = http.createServer((req, res) => {
     let body = "";
@@ -28,7 +30,11 @@ export function startMockTelegram(): Promise<{
       }
       calls.push({ method, payload });
       res.setHeader("Content-Type", "application/json");
-      if (method === "sendMessage" || method === "sendVideo" || method === "sendDocument") {
+      if (method === "sendMessage" && rejectedChannelId && payload.chat_id === rejectedChannelId) {
+        rejectedChannelId = undefined;
+        res.statusCode = 400;
+        res.end(JSON.stringify({ ok: false, error_code: 400, description: "test send refused" }));
+      } else if (method === "sendMessage" || method === "sendVideo" || method === "sendDocument") {
         res.end(JSON.stringify({ ok: true, result: { message_id: calls.length, text: payload.text } }));
       } else if (method === "getMe") {
         res.end(JSON.stringify({ ok: true, result: { id: 1, is_bot: true, first_name: "Test", username: "test_bot" } }));
@@ -44,6 +50,7 @@ export function startMockTelegram(): Promise<{
       resolve({
         url: `http://localhost:${port}`,
         calls,
+        failNextChannelMessage: (channelId) => { rejectedChannelId = channelId; },
         close: () => new Promise((r) => server.close(() => r())),
       });
     });

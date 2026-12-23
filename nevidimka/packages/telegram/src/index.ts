@@ -32,8 +32,8 @@ const REQUEST_TIMEOUT_MS = 30_000;
  * Telegram API call, caught only by real HTTP testing.
  */
 function buildTelegramUrl(botToken: string, method: string, apiBaseUrl?: string): string {
-  const base = apiBaseUrl ?? process.env.TELEGRAM_API_BASE_URL ?? "https://api.telegram.org";
-  return `${base}/bot${botToken}/${method}`;
+  const base = apiBaseUrl?.trim() || process.env.TELEGRAM_API_BASE_URL?.trim() || "https://api.telegram.org";
+  return `${base.replace(/\/+$/, "")}/bot${botToken}/${method}`;
 }
 
 async function callTelegramApi<T>(
@@ -51,8 +51,11 @@ async function callTelegramApi<T>(
   });
   const data = (await res.json()) as TelegramApiResponse<T>;
 
-  if (!data.ok || data.result === undefined) {
+  if (data.ok === false) {
     throw new TelegramApiError(method, data.description ?? "unknown error", data.error_code);
+  }
+  if (data.ok !== true || data.result === undefined) {
+    throw new Error(`Telegram API ${method} returned an invalid response`);
   }
   return data.result;
 }
@@ -106,6 +109,9 @@ export async function sendChannelMessage(
     text: html,
     parse_mode: "HTML",
   });
+  if (!Number.isInteger(result?.message_id) || result.message_id < 1) {
+    throw new Error("Telegram API sendMessage did not confirm a message ID");
+  }
   return { messageId: result.message_id };
 }
 
@@ -150,6 +156,36 @@ export async function getBotChatMember(
   });
 }
 
+/** Both principals must be entitled to post in the selected channel. */
+export async function verifyChannelAccess(
+  channelId: string, telegramId: string, env: Record<string, string | undefined>,
+): Promise<boolean> {
+  const botToken = env.TELEGRAM_BOT_TOKEN?.trim();
+  const userId = Number(telegramId);
+  if (!channelId.trim() || !botToken || !Number.isSafeInteger(userId) || userId <= 0 || String(userId) !== telegramId) return false;
+  const opts = { botToken, apiBaseUrl: env.TELEGRAM_API_BASE_URL };
+  const me = await getMe(opts);
+  if (!Number.isSafeInteger(me.id) || me.id <= 0 || me.id === userId) return false;
+  for (const id of [me.id, userId]) {
+    const member = await getBotChatMember(opts, channelId, id);
+    if (member.status !== "creator" && !(member.status === "administrator" && member.can_post_messages === true)) return false;
+  }
+  return true;
+}
+
+export async function sendStudioMedia(
+  opts: TelegramClientOptions, channelId: string, bytes: Buffer, mime: string, caption: string,
+): Promise<TelegramSendResult> {
+  const video = mime === "video/mp4";
+  if (!video && mime !== "image/jpeg" && mime !== "image/png") throw new Error("Unsupported media");
+  const form = new FormData();
+  form.append("chat_id", channelId);
+  if (caption) form.append("caption", caption);
+  const filename = video ? "upload.mp4" : mime === "image/png" ? "upload.png" : "upload.jpg";
+  form.append(video ? "video" : "photo", new Blob([new Uint8Array(bytes)], { type: mime }), filename);
+  return uploadMedia(opts, video ? "sendVideo" : "sendPhoto", form);
+}
+
 /**
  * Publishes a rendered video to the channel. Unlike the text methods above,
  * Telegram requires an actual file upload for this (multipart/form-data),
@@ -178,7 +214,11 @@ export async function sendChannelVideo(
   }
   form.append("supports_streaming", "true");
 
-  const url = buildTelegramUrl(opts.botToken, "sendVideo", opts.apiBaseUrl);
+  return uploadMedia(opts, "sendVideo", form);
+}
+
+async function uploadMedia(opts: TelegramClientOptions, method: "sendPhoto" | "sendVideo", form: FormData): Promise<TelegramSendResult> {
+  const url = buildTelegramUrl(opts.botToken, method, opts.apiBaseUrl);
 
   // Deliberately no Content-Type header here: fetch sets the correct
   // multipart boundary itself when the body is a FormData instance.
@@ -189,8 +229,11 @@ export async function sendChannelVideo(
   });
   const data = (await res.json()) as TelegramApiResponse<{ message_id: number }>;
 
-  if (!data.ok || data.result === undefined) {
-    throw new TelegramApiError("sendVideo", data.description ?? "unknown error", data.error_code);
+  if (data.ok === false) {
+    throw new TelegramApiError(method, data.description ?? "unknown error", data.error_code);
+  }
+  if (!res.ok || data.ok !== true || !data.result || !Number.isSafeInteger(data.result.message_id) || data.result.message_id <= 0) {
+    throw new Error(`Telegram API ${method} did not confirm a message ID`);
   }
   return { messageId: data.result.message_id };
 }

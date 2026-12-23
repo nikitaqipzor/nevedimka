@@ -14,6 +14,7 @@ import {
 import { AiRateLimitExceededError, draftMission } from "@nevidimka/ai";
 import { validateTextLength, type MilestoneView } from "@nevidimka/shared-types";
 import { requireSession } from "@/lib/session";
+import { isAiConfigured } from "@/lib/aiAvailability";
 import { dayNumberFor, todayInTimezone } from "@/lib/dates";
 
 export async function GET(): Promise<NextResponse> {
@@ -28,7 +29,7 @@ export async function GET(): Promise<NextResponse> {
   if (!mission) {
     // programLength is returned even with no mission so the onboarding form
     // can preselect the user's current setting rather than guessing.
-    return NextResponse.json({ state: "no_mission", programLength: user.programLength });
+    return NextResponse.json({ state: "no_mission", programLength: user.programLength, aiConfigured: isAiConfigured() });
   }
 
   const today = todayInTimezone(user.timezone);
@@ -56,6 +57,7 @@ export async function GET(): Promise<NextResponse> {
 
   return NextResponse.json({
     state: "ready",
+    aiConfigured: isAiConfigured(),
     mission: {
       id: mission.id,
       title: mission.title,

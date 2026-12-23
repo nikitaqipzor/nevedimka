@@ -1,0 +1,67 @@
+html{background:#e6e6df}
+body{background:var(--bg);max-width:412px;padding:0 0 84px;min-height:100dvh;box-shadow:0 0 44px #14352d18;--accent:#b6411a}
+header{display:flex;padding:8px 17px 8px 21px;margin:0;align-items:center}
+.brand{font-size:18px;letter-spacing:-.7px}.brand i:after{background:var(--bg)}
+#coach{font-size:13px;gap:6px;color:#285048;min-height:44px}
+#coach i{background:#e2eadd;padding:7px;border-radius:20px}
+main{display:block}
+main[hidden],section:not(.active){display:none}
+section{border-radius:0;box-shadow:none}
+h1{font-size:40px;line-height:1.2}
+.cover{height:clamp(160px,23svh,196px);padding:18px 22px}
+.body{padding:13px 22px 10px}
+.task{font-size:26px;min-height:46px;margin:4px 0 13px}
+.below{margin-top:14px}
+#list{margin-bottom:8px}
+.end{min-height:46px;padding-top:8px}
+.focus{min-height:max(594px,calc(100dvh - 134px))}
+.clock{font-size:78px}
+#working{margin-top:23px}
+#dock{position:fixed;z-index:3;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,412px);background:#fcf9f3;border-top:1px solid #e7dfd3;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px max(9px,env(safe-area-inset-bottom))}
+#dock button{flex-direction:column;gap:5px;height:56px;font-weight:480;font-size:12px;color:#73685d}
+#dock svg{width:22px;height:22px;stroke-width:1.95}
+#dock button[aria-current=page]{color:#c13910;font-weight:660}
+.pad{padding:17px 22px 8px}
+.pad h2{font-size:26px;margin:9px 0 22px}
+.pad .stamp{color:#5c6e61;font-size:14px}
+.mount{background:linear-gradient(#c9e3db,#f3ecc6);height:194px;position:relative;padding:18px 22px}
+.mount svg[viewBox="0 0 390 125"]{position:absolute;bottom:0;left:0;width:100%;height:117px}
+.milestones{border-bottom:1px solid var(--stroke);padding:4px 0 12px;margin-bottom:6px}
+.milestones>*{display:flex;gap:10px;align-items:center;justify-content:flex-start;min-height:40px;width:100%;font-size:15px;color:#617069;letter-spacing:-.02em}
+.milestones button{font-weight:650;color:var(--accent);min-height:46px}
+.milestones button i:last-child,.link i:last-child{margin-left:auto}
+.link{display:flex;gap:13px;font-weight:490;font-size:16px;text-align:left;width:100%;min-height:50px;border-bottom:1px solid var(--stroke);justify-content:start}
+.link:last-child{border:none}
+.link i:last-child{color:#877e71}
+.link i:first-child{color:#316255}
+#more h3{margin:23px 0 6px;color:#9e4422;font-size:14px;letter-spacing:0}
+.last{margin-top:16px;border-top:1px solid var(--stroke)}
+.twins,.networks{display:flex;gap:9px;margin:20px 0}
+.twins button{flex:1;font-size:14px;border-radius:14px;min-height:48px}
+.twins button+button{background:#e9e9dd}
+.shortcuts{margin:10px 0 0}
+.shortcuts button,.shortcuts button+button{background:#eeede3;color:#234f43;min-height:44px}
+small{font-size:13px;color:#637465}
+.entry{border-bottom:1px solid var(--stroke);margin:12px 0;padding-bottom:8px}
+.entry h3{font-size:21px;margin-top:6px;overflow-wrap:anywhere}
+.entry img,.frame img,dialog img{width:100%;display:block;height:151px;object-fit:cover;border-radius:15px;margin-top:13px}
+.entry p{font-size:15px;line-height:1.4;margin:10px 0 0}
+.entry button{color:var(--accent);font-size:14px}
+.frame{position:relative;margin:16px 0 0}
+.frame button{position:absolute;right:8px;bottom:8px;background:#132b27c9;padding:0 14px;min-height:40px;border-radius:22px;color:white;font-size:13px}
+#studio label{margin-top:12px}
+#studio textarea{min-height:65px;padding:9px 12px;resize:vertical}
+#studio .primary{min-height:48px;margin-bottom:8px}
+.networks{margin:11px 0;gap:6px}
+.networks button{font-size:14px;min-width:0;flex:1;border-radius:22px;border:1px solid #29443836;min-height:43px}
+.networks button[aria-pressed=true]{color:#143c31;background:#dbe9da;border-color:#88b09d}
+.networks button[aria-pressed=true]::before{content:'✓';margin-right:-5px}
+#info{max-height:85svh}
+#info .line>button{min-width:44px}
+#info small{display:block;margin:15px 0 8px}
+#info p{white-space:pre-line;line-height:1.5}
+#info .primary{margin-top:14px}
+#info textarea{min-height:100px}
+#preview:disabled{opacity:.5;cursor:default}
+@media(max-width:355px){.pad,.body{padding-inline:16px}#dock button{font-size:11px}.twins button,.networks button{font-size:12px;gap:5px}.brand{font-size:16px}.clock{font-size:65px}}
+@media(min-width:600px){#dock{box-shadow:0 -3px 12px #123e3810}}

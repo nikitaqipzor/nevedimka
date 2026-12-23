@@ -1,71 +1,148 @@
-// Tests for the two pure pieces of the AI client: cost estimation and
-// response JSON extraction. No API key, no network, no database.
+// Tests for the AI client with a mocked transport. No network or database.
 //
 // Run: npx tsx --test test/client.test.ts
 
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { estimateCostUsd, parseJsonResponse } from "../src/client.js";
+import { AiResponseParseError, callRole, estimateCostUsd, parseJsonResponse } from "../src/client.js";
+
+function mockOpenAiConfig(t: TestContext) {
+  const env = {
+    OPENAI_API_KEY: "test-openai-key",
+    OPENAI_BASE_URL: "http://127.0.0.1:4567/v1/",
+    AI_MODEL: "gpt-4.1-mini",
+  };
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+}
+
+test("sends a stateless OpenAI Responses request and returns text and usage", async (t) => {
+  mockOpenAiConfig(t);
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, "http://127.0.0.1:4567/v1/responses");
+    assert.equal(init.method, "POST");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer test-openai-key");
+    assert.deepEqual(JSON.parse(String(init.body)), {
+      model: "gpt-4.1-mini",
+      instructions: "Верни JSON",
+      input: '{"task":"test"}',
+      max_output_tokens: 512,
+      store: false,
+    });
+    return Response.json({
+      status: "completed",
+      output: [{ type: "reasoning" }, { type: "message", content: [
+        { type: "output_text", text: '{"ok":' },
+        { type: "output_text", text: "true}" },
+      ] }],
+      usage: {
+        input_tokens: 1_000_000,
+        input_tokens_details: { cached_tokens: 500_000 },
+        output_tokens: 1_000_000,
+      },
+    });
+  });
+
+  const result = await callRole({ systemPrompt: "Верни JSON", input: { task: "test" }, maxTokens: 512 });
+  assert.deepEqual(result, {
+    raw: '{"ok":true}',
+    tokensIn: 1_000_000,
+    tokensOut: 1_000_000,
+    costUsd: 1.85,
+  });
+});
+
+test("uses the OpenAI default for an existing Claude model setting", async (t) => {
+  mockOpenAiConfig(t);
+  process.env.AI_MODEL = "claude-sonnet-5";
+  const fetchMock = t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.equal(JSON.parse(String(init.body)).model, "gpt-4.1-mini");
+    return Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text: "{}" }] }],
+    });
+  });
+
+  await callRole({ systemPrompt: "Верни JSON", input: {} });
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("does not retry a quota error", async (t) => {
+  mockOpenAiConfig(t);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: { code: "insufficient_quota" } }, { status: 429 })
+  );
+  await assert.rejects(callRole({ systemPrompt: "JSON", input: {} }), /HTTP 429 \(insufficient_quota\)/);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("does not retry an invalid JSON response body", async (t) => {
+  mockOpenAiConfig(t);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => new Response("invalid JSON"));
+  await assert.rejects(callRole({ systemPrompt: "JSON", input: {} }), /returned invalid JSON/);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("retries a transient server error without retrying an HTTP authentication error", async (t) => {
+  mockOpenAiConfig(t);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    return new Response(null, { status: fetchMock.mock.callCount() === 0 ? 503 : 401 });
+  });
+  await assert.rejects(callRole({ systemPrompt: "JSON", input: {} }), /HTTP 401/);
+  assert.equal(fetchMock.mock.callCount(), 2);
+});
+
+test("rejects incomplete output but preserves its billed usage", async (t) => {
+  mockOpenAiConfig(t);
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    status: "incomplete",
+    output: [{ type: "message", content: [{ type: "output_text", text: '{"ok":true}' }] }],
+    usage: { input_tokens: 20, output_tokens: 15 },
+  }));
+  await assert.rejects(callRole({ systemPrompt: "JSON", input: {} }), (err) => {
+    assert.ok(err instanceof AiResponseParseError);
+    assert.equal(err.tokensIn, 20);
+    assert.equal(err.tokensOut, 15);
+    return true;
+  });
+});
 
 // --- cost estimation ------------------------------------------------------
-// This figure is written to ai_logs.cost_usd and is the only record of what
-// the system spends. Two rates in the pricing table were silently wrong
-// before they were checked against published pricing: claude-sonnet-5 sat at
-// the Sonnet-4.6 rate, and claude-opus-4-8 at 15/75 — triple its real 5/25,
-// overstating every Opus call threefold. These tests pin the rates to
-// published pricing so the next drift shows up as a failure.
-
-test("opus-5 is priced at $5/$25 per million tokens", () => {
-  // 1M in + 1M out => 5 + 25
-  assert.equal(estimateCostUsd("claude-opus-5", 1_000_000, 1_000_000), 30);
+test("gpt-4.1-mini uses standard and cached input prices separately", () => {
+  assert.equal(estimateCostUsd("gpt-4.1-mini", 1_000_000, 1_000_000), 2);
+  assert.equal(estimateCostUsd("gpt-4.1-mini", 1_000_000, 0, 1_000_000), 0.1);
+  assert.equal(estimateCostUsd("gpt-4.1-mini", 0, 1_000_000), 1.6);
 });
 
-test("opus-4-8 is priced at $5/$25 — not the 15/75 it was once listed at", () => {
-  assert.equal(estimateCostUsd("claude-opus-4-8", 1_000_000, 1_000_000), 30);
-  // Guard the specific old bug: 15/75 would have produced 90.
-  assert.notEqual(estimateCostUsd("claude-opus-4-8", 1_000_000, 1_000_000), 90);
-});
-
-test("sonnet-5 is priced at $2/$10 — not the Sonnet-4.6 rate it was once given", () => {
-  assert.equal(estimateCostUsd("claude-sonnet-5", 1_000_000, 1_000_000), 12);
-  // 3/15 would have produced 18.
-  assert.notEqual(estimateCostUsd("claude-sonnet-5", 1_000_000, 1_000_000), 18);
-});
-
-test("sonnet-4-6 and haiku-4-5 carry their own distinct rates", () => {
-  assert.equal(estimateCostUsd("claude-sonnet-4-6", 1_000_000, 1_000_000), 18);
-  assert.equal(estimateCostUsd("claude-haiku-4-5", 1_000_000, 1_000_000), 6);
-});
-
-test("the dated haiku alias prices identically to the bare id", () => {
+test("the dated GPT snapshot prices identically to the bare id", () => {
   assert.equal(
-    estimateCostUsd("claude-haiku-4-5-20251001", 500_000, 200_000),
-    estimateCostUsd("claude-haiku-4-5", 500_000, 200_000)
+    estimateCostUsd("gpt-4.1-mini-2025-04-14", 500_000, 200_000),
+    estimateCostUsd("gpt-4.1-mini", 500_000, 200_000)
   );
 });
 
-test("an unknown model falls back to the cheapest current tier, never inflating", () => {
-  const unknown = estimateCostUsd("claude-something-unreleased", 1_000_000, 1_000_000);
-  const cheapestKnown = estimateCostUsd("claude-sonnet-5", 1_000_000, 1_000_000);
-
-  assert.equal(unknown, cheapestKnown);
-  // The point of the fallback: a model nobody has priced yet must not make
-  // cost_usd look larger than it is.
-  assert.ok(unknown <= estimateCostUsd("claude-opus-5", 1_000_000, 1_000_000));
+test("an unknown model uses the default model's approximate rate", () => {
+  assert.equal(estimateCostUsd("gpt-example", 1_000_000, 1_000_000), 2);
 });
 
 test("cost scales linearly and input is cheaper than output", () => {
-  const half = estimateCostUsd("claude-opus-5", 500_000, 500_000);
-  const full = estimateCostUsd("claude-opus-5", 1_000_000, 1_000_000);
+  const half = estimateCostUsd("gpt-4.1-mini", 500_000, 500_000);
+  const full = estimateCostUsd("gpt-4.1-mini", 1_000_000, 1_000_000);
   assert.ok(Math.abs(full - half * 2) < 1e-9);
 
-  const inputOnly = estimateCostUsd("claude-opus-5", 1_000_000, 0);
-  const outputOnly = estimateCostUsd("claude-opus-5", 0, 1_000_000);
+  const inputOnly = estimateCostUsd("gpt-4.1-mini", 1_000_000, 0);
+  const outputOnly = estimateCostUsd("gpt-4.1-mini", 0, 1_000_000);
   assert.ok(inputOnly < outputOnly, "output tokens cost more than input tokens");
 });
 
 test("a zero-token call costs nothing", () => {
-  assert.equal(estimateCostUsd("claude-opus-5", 0, 0), 0);
+  assert.equal(estimateCostUsd("gpt-4.1-mini", 0, 0), 0);
 });
 
 // --- response JSON extraction --------------------------------------------

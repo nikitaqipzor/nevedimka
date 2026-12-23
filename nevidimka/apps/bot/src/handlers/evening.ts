@@ -1,5 +1,5 @@
 import { getOrCreateTodayPlan, getUserById, listTasksForPlan, setEveningReview } from "@nevidimka/db";
-import { validateTextLength, type DailyPlan } from "@nevidimka/shared-types";
+import { formatEveningReview, nextStepFromEveningReview, validateTextLength, type DailyPlan } from "@nevidimka/shared-types";
 import { dayNumberFor, todayInTimezone } from "../utils/dates.js";
 import type { BotContext } from "../types.js";
 
@@ -11,7 +11,7 @@ export async function buildEveningSummaryMessage(userId: string, plan: DailyPlan
     const pct = t.completionPercent != null ? ` — ${t.completionPercent}%` : "";
     lines.push(`  • ${t.title}: ${t.status}${pct}`);
   }
-  lines.push("", "Пара слов — как прошёл день? (можно коротко)");
+  lines.push("", "Напиши в первой строке, как прошёл день. Со второй строки — конкретный шаг на завтра, если уже знаешь его.");
   return lines.join("\n");
 }
 
@@ -55,12 +55,14 @@ export async function handleEveningReviewText(ctx: BotContext, text: string): Pr
   const dayNumber = dayNumberFor(user.day0Date, today);
   const plan = await getOrCreateTodayPlan(userId, today, dayNumber);
 
-  await setEveningReview(userId, plan.id, text);
+  if (!plan.mainTaskId) {
+    await ctx.reply("Сегодняшний план ещё не сформирован. Сначала /today.");
+    return;
+  }
+  const note = formatEveningReview(text);
+  await setEveningReview(userId, plan.id, note);
   ctx.session.awaiting = undefined;
 
-  await ctx.reply(
-    "Записано. День закрыт.\n\n" +
-      "Завтра утром пришлю чек-ин, и по нему AI соберёт план на следующий день — " +
-      "он всегда учитывает, что было сегодня."
-  );
+  const nextStep = nextStepFromEveningReview(note);
+  await ctx.reply(nextStep ? `День закрыт. Шаг на завтра: ${nextStep}` : "Вечерний итог сохранён. День закрыт.");
 }

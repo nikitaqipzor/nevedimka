@@ -1,0 +1,45 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Невидимка · Студия автора</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:480px;background:#151422;color:#fff7ee;font:15px "Segoe UI",Arial,sans-serif}main{padding:22px 18px 96px}header,.row,nav,.controls,.chips{display:flex;align-items:center;justify-content:space-between}
+header{color:#d4cce7;font-size:13px}header b{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.6px;color:white}svg{display:block}button,input{cursor:pointer}button{border:none;background:none;color:inherit;font:inherit}h1{font-size:clamp(23px,7.4vw,34px);letter-spacing:-1.2px;margin:30px 0 5px}small{color:#bbb3ce;font-size:13px}.screen{height:226px;position:relative;margin:18px 0 13px;border-radius:16px;overflow:hidden;background:#281c3f}.screen svg{width:100%;height:100%}.controls{position:absolute;bottom:0;left:0;right:0;padding:35px 14px 12px;background:linear-gradient(transparent,#0b0a1bc9);font:12px Consolas,monospace}.controls button{border-radius:50%;background:white;color:#181526;width:35px;height:35px;font-size:16px}.tag{position:absolute;left:13px;top:13px;background:#17142c99;padding:6px 9px;font:11px Consolas,monospace;border-radius:6px;letter-spacing:.8px}.film{position:relative;display:flex;gap:2px;padding:2px;border:2px solid #ffc69d;border-radius:8px;height:50px}.film svg{width:0;flex:1;border-radius:3px}.film input{position:absolute;inset:-4px 0;appearance:none;margin:0;width:100%;background:transparent}.film input::-webkit-slider-thumb{appearance:none;width:3px;height:55px;background:white;box-shadow:0 0 6px #111}.row{margin:24px 0 12px}.chips{gap:6px}.chips button{padding:12px 0;font-size:13px;background:#242334;flex:1;border-radius:10px;border:1px solid #413d51;color:#c3bccf}.chips button[aria-pressed=true]{color:#ffdbbf;background:#392c32;border-color:#c18e76}.chips button:before{content:"＋ ";font-weight:bold}.chips button[aria-pressed=true]:before{content:"✓ "}
+.caption{margin:17px 0;display:block;background:transparent;width:100%;font:15px "Segoe UI",sans-serif;color:white;border:0;border-bottom:1px solid #3a374b;padding:2px 0 13px}.cta{background:linear-gradient(115deg,#ffcf9e,#ffb1a4);color:#231826;border-radius:13px;width:100%;height:50px;font-weight:700}.cta:disabled{opacity:.5}nav{position:fixed;bottom:0;width:100%;max-width:480px;border-top:1px solid #383445;background:#1d1b2b;padding:14px 15px 18px}nav span{color:#bbb6cf;font-size:11px;text-align:center;width:20%}nav span:nth-child(4){color:#ffbe9e}nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7;margin:0 auto 6px}
+dialog{width:min(90vw,370px);color:white;background:#252235;padding:22px;border:1px solid #584963;border-radius:20px}dialog::backdrop{background:#0a0716bf}dialog p{overflow-wrap:anywhere}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#57578f"/><stop offset=".36" stop-color="#ed8691"/><stop offset=".62" stop-color="#ffbe78"/><stop offset="1" stop-color="#773a6d"/></linearGradient>
+<linearGradient id="lake" x2="0" y2="1"><stop stop-color="#ffc28c"/><stop offset=".55" stop-color="#b66989"/><stop offset="1" stop-color="#403966"/></linearGradient>
+<symbol id="shot" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+<path fill="url(#sky)" d="M0 0H400V250H0Z"/>
+<circle cx="259" cy="108" r="44" fill="#ffbd78" opacity=".27"/><circle cx="259" cy="108" r="35" fill="#ffeaac"/>
+<path fill="#ffd2a7" opacity=".48" d="M0 54Q108 39 138 47L178 48 138 53ZM180 86L233 81 325 86ZM286 57L355 49 400 51V59Z"/>
+<path fill="#bd5e78" d="M0 137L55 98 124 124 173 90 195 105 212 100 262 139 357 85 400 90V172H0Z"/>
+<path fill="#794679" d="M0 112L57 93 132 140 172 119 255 163 295 129 324 119 374 79 400 96V176H0Z"/>
+<path fill="url(#lake)" d="M0 157H400V250H0Z"/>
+<path fill="#ffdc94" d="M235 158H286L248 163 283 166 228 167 275 170 244 174 295 176 223 177 251 173 220 171 255 169 229 164 259 162ZM229 184L277 181 267 184 288 186 223 187ZM233 195H278L245 198Z"/>
+<path fill="#463663" d="M0 67L60 96 142 151 225 174 65 183 0 200ZM400 87L346 126 298 151 276 160 400 168Z"/>
+<path fill="#272341" d="M0 103L85 156 141 183 221 203 87 215 0 220ZM400 123L355 163 299 182 400 199Z"/>
+<path fill="#16162c" d="M0 167L99 201 178 209 260 234 318 211 400 179V250H0Z"/>
+<g id="trees" fill="#16162c"></g>
+<path d="M121 67q5-3 10 2 3-6 9-6m4-12q5-1 7 2 4-5 8-4m-49 31q4-2 7 1 3-4 7-3" fill="none" stroke="#382b50" stroke-width="1.6"/>
+</symbol></defs></svg>
+<main><header><b><svg width="29" height="26" viewBox="0 0 29 26"><path fill="#ffbf9d" d="M0 23V3L13 14V3H18V24L5 13V23ZM23 3H28V23H23Z"/></svg>Невидимка</b>День 24 из 180</header>
+<h1>Собрать первый ролик</h1><small>Главная задача · 25 мин</small>
+<div class="screen"><svg><use href="#shot"/></svg><span class="tag">ЧЕРНОВИК</span><div class="controls"><button id="play" aria-label="Воспроизвести">▶</button><span id="stamp">00:06 / 00:24</span></div></div>
+<div class="film" id="film"><input aria-label="Кадр" id="seek" type="range" min="0" max="24" value="6"></div>
+<div class="row"><b>Где опубликовать</b><small id="count"></small></div>
+<div class="chips"><button aria-pressed="true">Telegram</button><button aria-pressed="true">Instagram</button><button aria-pressed="false">Threads</button></div>
+<input class="caption" aria-label="Подпись" id="caption" value="Мой первый монтаж. Вечер у озера." maxlength="500"><button class="cta" id="review">Проверить публикацию　→</button>
+</main>
+<nav><span><svg viewBox="0 0 24 24"><path d="M3 10L12 3 21 10V21H15V14H9V21H3Z"/></svg>Сегодня</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M16 8L13 13 8 16 11 11Z"/></svg>Путь</span><span><svg viewBox="0 0 24 24"><path d="M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z"/></svg>Наставник</span><span><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9L15 12 10 15Z"/></svg>Студия</span><span><svg viewBox="0 0 24 24"><path d="M5 12h.1m7 0h.1m7 0h.1" stroke-width="4"/></svg>Ещё</span></nav>
+<dialog id="summary"><b>Предпросмотр</b><p id="copy"></p><p id="where"></p><p>Это макет. Отправка отключена.</p><button class="cta" onclick="summary.close()">Вернуться</button></dialog>
+<script>
+for(let i=0;i<120;i++){const x=i*3.4,y=x<250?166+x*.3:235-(x-255)*.38,h=2+Math.abs(x-248)*(.23+.21*Math.cos(i*13.4));trees.innerHTML+='<path transform="translate('+x+' '+(y+9)+') scale('+h/100+')" d="M0 -100L-12 -60H-7L-20 -30H-12L-28 0H28L12 -30H20L7 -60H12Z"/>'}
+for(let i=0;i<8;i++)seek.insertAdjacentHTML('beforebegin','<svg style="filter:hue-rotate('+(i-2)*-7+'deg) brightness('+(1.15-i*.065)+')"><use href="#shot"/></svg>');
+const choose=()=>Array.from(document.querySelectorAll('[aria-pressed=true]')).map(el=>el.innerText);
+function update(){count.textContent=choose().length+' из 3';review.disabled=!choose().length}
+document.querySelectorAll('.chips button').forEach(el=>el.onclick=()=>{el.setAttribute('aria-pressed',el.getAttribute('aria-pressed')!=='true');update()});update();
+review.onclick=()=>{copy.textContent=caption.value;where.textContent=choose().join(' · ');summary.showModal()};
+let timer;seek.oninput=()=>{stamp.textContent='00:'+seek.value.padStart(2,'0')+' / 00:24';document.querySelector('.screen svg').style.filter='hue-rotate('+(6-seek.value)*2+'deg) brightness('+(1.12-seek.value*.02)+')'};
+play.onclick=()=>{if(timer){clearInterval(timer);timer=null;play.textContent='▶';return}play.textContent='Ⅱ';if(seek.value==24)seek.value=0;timer=setInterval(()=>{seek.value++;seek.oninput();if(seek.value==24)play.click()},1000)}
+</script></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Невидимка · Три варианта главного экрана</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e5e9ee;color:#1b2735;font:16px 'Segoe UI',sans-serif}
+main{max-width:1320px;margin:auto;padding:24px 28px 32px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.8px;margin:0;font-weight:650}
+p{margin:5px 0;color:#465567;font-size:14px}
+button{font:inherit;font-size:14px;padding:9px 13px;border:0;background:#f9fafb;color:inherit;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#223348;color:white}
+#views{display:flex;justify-content:center;gap:24px;margin-top:22px}
+article{width:var(--w);flex-shrink:0}
+h2{font-size:19px;margin:0}
+.phone{width:var(--w);height:calc(var(--w)*80/39);overflow:hidden;border-radius:21px;box-shadow:0 9px 20px #1b27351c,0 0 0 1px #1b27351a;margin-top:14px}
+iframe{width:390px;height:800px;border:0;transform-origin:top left;transform:scale(var(--z));background:white}
+@media(max-width:850px){main{padding:14px}nav{margin-top:8px}button{padding:9px}#views{flex-direction:column;align-items:center}}
+</style>
+<main>
+<header><div><h1>Невидимка · Главный экран</h1><p>Интерактивные макеты с примерами данных. Публикации отключены.</p></div>
+<nav aria-label="Показать вариант"><button>Все три</button><button>Фокус</button><button>Дневник</button><button>Студия</button></nav></header>
+<section id="views"></section>
+</main>
+<script>
+const variants=[['focus','Фокус','Запусти таймер и поставь его на паузу.'],['journal','Дневник','Отметь выполненные задачи.'],['creator','Студия','Выбери площадки для ролика.']];
+const views=document.querySelector('#views'), buttons=[...document.querySelectorAll('button')];
+for(const [name,title,tip] of variants){
+ const a=document.createElement('article');
+ a.innerHTML='<h2>'+title+'</h2><p>'+tip+'</p><div class="phone"><iframe sandbox="allow-scripts" title="'+title+'" src="'+name+'.html"></iframe></div>';
+ views.append(a);
+}
+let chosen=0;
+function resize(){
+ const w=Math.min(390,(!chosen&&innerWidth>850)?(views.clientWidth-48)/3:views.clientWidth);
+ views.style.setProperty('--w',w+'px');views.style.setProperty('--z',w/390);
+}
+function select(i){
+ chosen=i;
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ [...views.children].forEach((a,j)=>a.hidden=!!i&&j+1!==i);
+ resize();
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));
+window.addEventListener('resize',resize);select(0);
+</script>
+</html>

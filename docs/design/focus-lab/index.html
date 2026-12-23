@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Невидимка · Три взгляда на фокус</title>
+  <meta name="theme-color" content="#eaecef">
+  <link rel="stylesheet" href="lab.css">
+</head>
+<body>
+  <div class="desk">
+    <header class="tools">
+      <h1><i class="symbol"></i>Невидимка</h1>
+      <nav class="section-switch" aria-label="Раздел"></nav>
+      <div class="actions"><button data-do="edit">Своя задача</button><button data-do="clear" aria-label="Сбросить макеты" title="Сбросить макеты"></button></div>
+    </header>
+    <nav class="picker" aria-label="Стиль"></nav>
+    <main></main>
+    <footer>Три варианта одного дня. Изменения видны во всех макетах до перезагрузки страницы.</footer>
+  </div>
+  <dialog aria-labelledby="modal-title"></dialog>
+  <div class="toast" role="status"></div>
+  <script src="../week/icons.js"></script>
+  <script src="cosmos.js"></script>
+  <script src="lab.js"></script>
+</body>
+</html>

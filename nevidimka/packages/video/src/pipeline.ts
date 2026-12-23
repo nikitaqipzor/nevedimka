@@ -109,12 +109,11 @@ export async function runPipelineToPreview(
   }
 
   const coverPath = join(workDir, "cover.jpg");
-  // Roughly 10% into the video, floored at 0.5s (so very short clips don't
-  // grab frame 0) and capped at 0.5s before the end (so very short clips
-  // don't overshoot past the last frame).
+  // Silence cuts may leave less than a second. Seek on the rendered timeline.
+  const { durationSeconds } = await probeVideo(processedPath);
   const coverAt = Math.min(
-    Math.max(probe.durationSeconds * 0.1, 0.5),
-    Math.max(probe.durationSeconds - 0.5, 0)
+    Math.max(durationSeconds * 0.1, 0.5),
+    Math.max(durationSeconds - 0.5, 0)
   );
   await generateCover(processedPath, coverPath, coverAt);
 

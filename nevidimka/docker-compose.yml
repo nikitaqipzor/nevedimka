@@ -1,6 +1,6 @@
 # Orchestrates the whole system: Postgres, migrations, bot, worker, web.
 #
-#   cp .env.example .env   # fill in TELEGRAM_BOT_TOKEN, ANTHROPIC_API_KEY,
+#   cp .env.example .env   # fill in TELEGRAM_BOT_TOKEN, OPENAI_API_KEY,
 #                           # OWNER_TELEGRAM_ID, JWT_SECRET (see .env.example)
 #   docker compose up --build
 #
@@ -8,9 +8,7 @@
 # DATABASE_URL / SYSTEM_DATABASE_URL values to every service. Override the
 # local-only passwords through .env before exposing Postgres externally.
 #
-# NOTE: written and reviewed carefully, but never run through a real
-# `docker compose up` — this sandbox has no Docker daemon. Treat the first
-# real run as the actual first test.
+# The local smoke test uses an isolated database and a Telegram fixture.
 
 services:
   postgres:
@@ -69,9 +67,12 @@ services:
     env_file: ${ENV_FILE:-.env}
     environment:
       <<: *database-environment
+      BOT_SESSION_STORAGE_ROOT: /app/bot-sessions
       EVIDENCE_STORAGE_ROOT: /app/storage/evidence
       VIDEO_STORAGE_ROOT: /app/storage/video
     volumes:
+      - bot_sessions:/app/bot-sessions
+      - bot_storage:/app/apps/bot/storage
       - evidence_storage:/app/storage/evidence
       - video_storage:/app/storage/video
     depends_on:
@@ -91,6 +92,7 @@ services:
       VIDEO_STORAGE_ROOT: /app/storage/video
     volumes:
       - video_storage:/app/storage/video
+      - bot_storage:/app/apps/bot/storage:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,4 +124,6 @@ services:
 volumes:
   postgres_data:
   evidence_storage:
+  bot_storage:
+  bot_sessions:
   video_storage:

@@ -1,15 +1,57 @@
-import { MemorySessionStorage, session } from "grammy";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { MemorySessionStorage, session, type StorageAdapter } from "grammy";
 import type { SessionData } from "./types.js";
 
-/**
- * Release 1 runs a single process with in-memory session storage. This is
- * fine for one operator (the "Никита" scenario in PROJECT_SPEC.md) but does
- * not survive a process restart mid-conversation, and won't scale past one
- * process. If that becomes a problem, swap this for a Postgres- or
- * Redis-backed StorageAdapter — every call site here only depends on the
- * StorageAdapter interface (read/write/delete), not on it being in-memory.
- */
-export const sessionStorage = new MemorySessionStorage<SessionData>();
+/** Restart-safe storage for a single bot process. */
+export class FileSessionStorage implements StorageAdapter<SessionData> {
+  constructor(private readonly directory: string) {}
+
+  private path(key: string): string {
+    return join(this.directory, createHash("sha256").update(key).digest("hex") + ".json");
+  }
+
+  async read(key: string): Promise<SessionData | undefined> {
+    try {
+      return JSON.parse(await readFile(this.path(key), "utf8")) as SessionData;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
+    }
+  }
+
+  async write(key: string, value: SessionData): Promise<void> {
+    await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    const target = this.path(key);
+    const temp = target + "." + randomUUID() + ".tmp";
+    try {
+      // Resolve the database user again in the next update after a restart.
+      const { userId: _userId, ...state } = value;
+      await writeFile(temp, JSON.stringify(state), { mode: 0o600, flag: "wx" });
+      await rename(temp, target);
+    } catch (error) {
+      await rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  async delete(key: string): Promise<void> {
+    await rm(this.path(key), { force: true });
+  }
+}
+
+let currentStorage: StorageAdapter<SessionData> = new MemorySessionStorage<SessionData>();
+
+export function configureSessionStorage(directory: string): void {
+  currentStorage = new FileSessionStorage(directory);
+}
+
+export const sessionStorage: StorageAdapter<SessionData> = {
+  read: (key) => currentStorage.read(key),
+  write: (key, value) => currentStorage.write(key, value),
+  delete: (key) => currentStorage.delete(key),
+};
 
 export function initialSession(): SessionData {
   return { awaiting: undefined };

@@ -1,19 +1,7 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { assertAiRateLimit } from "./rateLimit.js";
 
-let client: Anthropic | undefined;
-
-function getClient(): Anthropic {
-  if (!client) {
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
-    client = new Anthropic({
-      apiKey,
-      baseURL: process.env.ANTHROPIC_API_BASE_URL || undefined,
-    });
-  }
-  return client;
-}
+const DEFAULT_MODEL = "gpt-4.1-mini";
+const DEFAULT_BASE_URL = "https://api.openai.com/v1";
 
 export interface CallRoleResult {
   raw: string;
@@ -24,7 +12,7 @@ export interface CallRoleResult {
 
 /**
  * Thrown when a role's response fails JSON parsing or schema validation
- * AFTER the Anthropic API call already succeeded (and was billed). Carries
+ * after the API call already succeeded (and may have been billed). Carries
  * the already-known cost data so a caller can still log the spend to
  * ai_logs instead of losing it silently — see roles.ts.
  */
@@ -47,63 +35,68 @@ export class AiResponseParseError extends Error {
   }
 }
 
-/**
- * Rough per-million-token pricing (USD) for cost tracking in ai_logs —
- * NOT used for billing, just an internal estimate so
- * ai_logs.cost_usd stops being permanently NULL (see AUDIT_REPORT.md).
- *
- * Rates verified against Anthropic's published pricing 2026-08-27. Two
- * entries were wrong before that check: claude-sonnet-5 was listed at the
- * Sonnet-4.6 rate (3/15 instead of 2/10), and claude-opus-4-8 at 15/75 —
- * triple its actual 5/25 — so every Opus call's cost_usd was overstated 3x.
- *
- * Anthropic's published pricing changes over time; check
- * https://docs.claude.com for current rates and update this table
- * alongside AI_MODEL in .env.example if they drift apart.
- */
-const PRICING_PER_MILLION_TOKENS: Record<string, { in: number; out: number }> = {
-  "claude-opus-5": { in: 5, out: 25 },
-  "claude-opus-4-8": { in: 5, out: 25 },
-  "claude-sonnet-5": { in: 2, out: 10 },
-  "claude-sonnet-4-6": { in: 3, out: 15 },
-  "claude-haiku-4-5": { in: 1, out: 5 },
-  // The dated alias AI_MODEL used to be able to carry. Same model, same rates.
-  "claude-haiku-4-5-20251001": { in: 1, out: 5 },
+// Standard text prices per million tokens for ai_logs, independent of billing.
+// https://developers.openai.com/api/docs/models/gpt-4.1-mini
+const DEFAULT_PRICING = { input: 0.4, cached: 0.1, output: 1.6 };
+const PRICING_PER_MILLION_TOKENS: Record<string, typeof DEFAULT_PRICING> = {
+  [DEFAULT_MODEL]: DEFAULT_PRICING,
+  "gpt-4.1-mini-2025-04-14": DEFAULT_PRICING,
 };
-// Sonnet-5 rates: the configured default in .env.example. Deliberately the
-// cheapest current tier rather than a mid-range guess, so an unrecognised
-// model under-reports rather than silently inflating cost_usd.
-const DEFAULT_PRICING = { in: 2, out: 10 };
 
-/**
- * Exported for testing: this is a money figure that lands in
- * ai_logs.cost_usd, and two of the rates in the table above were silently
- * wrong before anyone checked them against published pricing.
- */
-export function estimateCostUsd(model: string, tokensIn: number, tokensOut: number): number {
+export function estimateCostUsd(model: string, tokensIn: number, tokensOut: number, cachedTokens = 0): number {
   const pricing = PRICING_PER_MILLION_TOKENS[model] ?? DEFAULT_PRICING;
-  return (tokensIn / 1_000_000) * pricing.in + (tokensOut / 1_000_000) * pricing.out;
+  const cached = Math.max(0, Math.min(cachedTokens, tokensIn));
+  return ((tokensIn - cached) * pricing.input + cached * pricing.cached + tokensOut * pricing.output) / 1_000_000;
 }
 
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 500;
 
-function isRetryable(err: unknown): boolean {
-  if (err instanceof Anthropic.APIError) {
-    // The SDK itself wraps genuine fetch-layer failures (DNS, ECONNRESET,
-    // timeouts, etc.) as APIConnectionError/APIConnectionTimeoutError with
-    // `status: undefined` before they ever reach us — those are
-    // transient and worth retrying regardless of status.
-    if (err instanceof Anthropic.APIConnectionError) return true;
-    // 429 (rate limit), 500/502/503 (server-side), 529 (overloaded) are
-    // worth retrying; 400/401/403/404 are not — retrying a bad request
-    // just fails the same way three times slower.
-    return err.status === 429 || err.status === 529 || (err.status ?? 0) >= 500;
+class OpenAiRequestError extends Error {
+  constructor(message: string, readonly retryable: boolean, cause?: unknown) {
+    super(message, { cause });
+    this.name = "OpenAiRequestError";
   }
-  // Any other Error (e.g. a plain Error thrown by our own code, like a
-  // missing API key or a missing text block) is a config/logic failure,
-  // not a network blip — retrying it just fails identically 3 more times.
-  return false;
+}
+
+interface OpenAiResponse {
+  status?: string;
+  output?: { type: string; content?: { type: string; text?: string }[] }[];
+  usage?: {
+    input_tokens: number;
+    output_tokens: number;
+    input_tokens_details?: { cached_tokens?: number };
+  } | null;
+}
+
+async function requestRole(url: string, apiKey: string, body: string): Promise<OpenAiResponse> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body,
+      redirect: "error",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (cause) {
+    throw new OpenAiRequestError("OpenAI Responses request failed to connect", true, cause);
+  }
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: { code?: string } } | null;
+    const code = payload?.error?.code;
+    const status = response.status;
+    const retryable = status === 408 || status >= 500 || (status === 429 && code !== "insufficient_quota");
+    const codeSuffix = code === "insufficient_quota" ? " (insufficient_quota)" : "";
+    throw new OpenAiRequestError(`OpenAI Responses API returned HTTP ${status}${codeSuffix}`, retryable);
+  }
+  try {
+    return await response.json() as OpenAiResponse;
+  } catch (cause) {
+    if (cause instanceof SyntaxError) throw new Error("OpenAI Responses API returned invalid JSON", { cause });
+    throw new OpenAiRequestError("OpenAI Responses request failed while reading the response", true, cause);
+  }
 }
 
 function sleep(ms: number): Promise<void> {
@@ -122,7 +115,7 @@ function sleep(ms: number): Promise<void> {
  *
  * If `userId` is provided, enforces the AI rate limit (see rateLimit.ts)
  * before making the call — deliberately a separate top-level param, not
- * folded into `input`, so it's never part of the JSON sent to Claude.
+ * folded into `input`, so it's never part of the JSON sent to OpenAI.
  */
 export async function callRole(params: {
   systemPrompt: string;
@@ -134,39 +127,46 @@ export async function callRole(params: {
     await assertAiRateLimit(params.userId);
   }
 
-  const model = process.env.AI_MODEL ?? "claude-sonnet-5";
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
+  const baseUrl = process.env.OPENAI_BASE_URL || DEFAULT_BASE_URL;
+  const url = new URL(`${baseUrl.replace(/\/+$/, "")}/responses`).toString();
+  const configuredModel = process.env.AI_MODEL?.trim();
+  const model = configuredModel && !/^claude(?:-|$)/i.test(configuredModel)
+    ? configuredModel
+    : DEFAULT_MODEL;
+  const body = JSON.stringify({
+    model,
+    instructions: params.systemPrompt,
+    input: JSON.stringify(params.input),
+    max_output_tokens: params.maxTokens ?? 1024,
+    store: false,
+  });
 
   let lastErr: unknown;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const response = await getClient().messages.create({
-        model,
-        max_tokens: params.maxTokens ?? 1024,
-        system: params.systemPrompt,
-        messages: [
-          {
-            role: "user",
-            content: JSON.stringify(params.input),
-          },
-        ],
-      });
-
-      const textBlock = response.content.find((b) => b.type === "text");
-      if (!textBlock || textBlock.type !== "text") {
-        throw new Error("AI role response contained no text block");
-      }
-
-      const tokensIn = response.usage.input_tokens;
-      const tokensOut = response.usage.output_tokens;
-      return {
-        raw: textBlock.text,
+      const response = await requestRole(url, apiKey, body);
+      const content = response.output?.flatMap((item) => item.type === "message" ? item.content ?? [] : []) ?? [];
+      const raw = content.filter((part) => part.type === "output_text").map((part) => part.text).join("");
+      const tokensIn = response.usage?.input_tokens ?? 0;
+      const tokensOut = response.usage?.output_tokens ?? 0;
+      const result = {
+        raw,
         tokensIn,
         tokensOut,
-        costUsd: estimateCostUsd(model, tokensIn, tokensOut),
+        costUsd: estimateCostUsd(model, tokensIn, tokensOut, response.usage?.input_tokens_details?.cached_tokens),
       };
+      if (response.status !== "completed") {
+        throw new AiResponseParseError("OpenAI Responses API did not complete the response", result);
+      }
+      if (content.some((part) => part.type === "refusal") || !raw.trim()) {
+        throw new AiResponseParseError("OpenAI Responses API returned no usable text", result);
+      }
+      return result;
     } catch (err) {
       lastErr = err;
-      if (attempt === MAX_RETRIES || !isRetryable(err)) throw err;
+      if (attempt === MAX_RETRIES || !(err instanceof OpenAiRequestError && err.retryable)) throw err;
       const delay = BASE_DELAY_MS * 2 ** attempt;
       console.warn(
         `[ai] role call failed (attempt ${attempt + 1}/${MAX_RETRIES + 1}), retrying in ${delay}ms:`,
